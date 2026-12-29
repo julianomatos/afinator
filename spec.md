@@ -163,5 +163,6 @@ Manuais (dispositivo real):
 - T13: ao trocar de Auto para Manual, travar a corda destacada; sem destaque, iniciar na E2 (corda 6).
 - T15: PWA usa Serwist 9.5.15 integrado ao Next 16 via build Webpack; o worklet, rota `/`, ícones e assets do build são precacheados, com fallback de navegação para `/` e ativação via `skipWaiting`/`clientsClaim`.
 - T14b: o microfone nunca liga ao carregar a página; a ativação inicial exige gesto explícito para respeitar autoplay, consentimento contextual de permissão, privacidade e bateria. A retomada após retorno à aba é apenas uma tentativa e sempre oferece recuperação por gesto.
+- PWA (correção de atualização): entradas de precache com URL estável não usam mais `revision: null`. `/` recebe uma revisão nova a cada build (o HTML referencia chunks com hash daquele build; com revisão fixa, o SW serviria um HTML antigo apontando para chunks já removidos). Worklet e ícones usam hash SHA-256 do conteúdo, sendo rebaixados só quando mudam. `public/sw.js` é gerado pelo build e deixou de ser versionado.
 - (Registrar novas decisões aqui.)
  
