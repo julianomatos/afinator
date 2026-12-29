@@ -175,7 +175,7 @@ export function Tuner() {
   }, [isPlaying, play, stop, targetString]);
 
   const statusColor =
-    status.kind === "listening"
+    isPlaying || status.kind === "listening"
       ? "text-emerald-400"
       : status.kind === "error"
         ? "text-red-400"
@@ -198,7 +198,7 @@ export function Tuner() {
       <header className="flex min-h-12 items-center justify-between gap-3">
         <h1 className="sr-only">Afinador de violão</h1>
         <p aria-live="polite" className={`text-sm ${statusColor}`} role="status">
-          {getTunerStatusMessage(status)}
+          {getTunerStatusMessage(status, isPlaying)}
         </p>
         {status.kind === "listening" && (
           <button

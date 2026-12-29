@@ -30,7 +30,17 @@ export function serializeTunerMode(mode: TunerMode): string {
   return `manual:${mode.stringIndex}`;
 }
 
-export function getTunerStatusMessage(status: TunerStatus): string {
+/**
+ * Header status text. While the reference tone plays, detection is suspended,
+ * so that takes precedence over the capture status (ds.md section 5).
+ */
+export function getTunerStatusMessage(
+  status: TunerStatus,
+  referenceTonePlaying = false,
+): string {
+  if (referenceTonePlaying) {
+    return "Tocando referência";
+  }
   switch (status.kind) {
     case "idle":
       return "Toque para afinar";

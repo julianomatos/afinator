@@ -53,6 +53,13 @@ describe("getTunerStatusMessage", () => {
   test.each(statusMessageCases)("maps %s to a clear message", (status, message) => {
     expect(getTunerStatusMessage(status)).toBe(message);
   });
+
+  test.each(statusMessageCases)(
+    "shows the reference tone over %s while it plays",
+    (status) => {
+      expect(getTunerStatusMessage(status, true)).toBe("Tocando referência");
+    },
+  );
 });
 
 describe("Tuner server render", () => {

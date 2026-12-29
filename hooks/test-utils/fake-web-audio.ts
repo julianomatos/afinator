@@ -22,11 +22,85 @@ export class FakeAudioNode {
   }
 }
 
+export type ParamEvent =
+  | { readonly type: "set"; readonly value: number; readonly time: number }
+  | { readonly type: "linear"; readonly value: number; readonly time: number }
+  | {
+      readonly type: "target";
+      readonly value: number;
+      readonly time: number;
+      readonly timeConstant: number;
+    }
+  | { readonly type: "cancel"; readonly time: number };
+
+/** Records automation calls so tests can inspect envelopes. */
+export class FakeAudioParam {
+  readonly events: ParamEvent[] = [];
+
+  constructor(public value: number) {}
+
+  setValueAtTime(value: number, time: number): this {
+    this.events.push({ type: "set", value, time });
+    return this;
+  }
+
+  linearRampToValueAtTime(value: number, time: number): this {
+    this.events.push({ type: "linear", value, time });
+    return this;
+  }
+
+  setTargetAtTime(value: number, time: number, timeConstant: number): this {
+    this.events.push({ type: "target", value, time, timeConstant });
+    return this;
+  }
+
+  cancelScheduledValues(time: number): this {
+    this.events.push({ type: "cancel", time });
+    return this;
+  }
+}
+
 export class FakeGainNode extends FakeAudioNode {
-  readonly gain = { value: 1 };
+  readonly gain = new FakeAudioParam(1);
 
   constructor() {
     super("gain");
+  }
+}
+
+export interface FakePeriodicWave {
+  readonly real: Float32Array;
+  readonly imag: Float32Array;
+}
+
+export class FakeOscillatorNode extends FakeAudioNode {
+  static instances: FakeOscillatorNode[] = [];
+  readonly frequency = new FakeAudioParam(440);
+  wave: FakePeriodicWave | null = null;
+  startedAt: number | null = null;
+  stopAt: number | null = null;
+  onended: (() => void) | null = null;
+
+  constructor() {
+    super("oscillator");
+    FakeOscillatorNode.instances.push(this);
+  }
+
+  setPeriodicWave(wave: FakePeriodicWave): void {
+    this.wave = wave;
+  }
+
+  start(time: number): void {
+    this.startedAt = time;
+  }
+
+  /** Records the scheduled stop; call `end()` to simulate reaching it. */
+  stop(time: number): void {
+    this.stopAt = time;
+  }
+
+  end(): void {
+    this.onended?.();
   }
 }
 
@@ -83,6 +157,7 @@ export class FakeAudioContext extends EventTarget {
     FakeAudioContext.nodes = [];
     FakeAudioContext.resumeBehavior = "run";
     FakeAudioWorkletNode.instances = [];
+    FakeOscillatorNode.instances = [];
   }
 
   static openInstances(): FakeAudioContext[] {
@@ -117,6 +192,14 @@ export class FakeAudioContext extends EventTarget {
 
   createGain(): FakeGainNode {
     return new FakeGainNode();
+  }
+
+  createOscillator(): FakeOscillatorNode {
+    return new FakeOscillatorNode();
+  }
+
+  createPeriodicWave(real: Float32Array, imag: Float32Array): FakePeriodicWave {
+    return { real, imag };
   }
 }
 
