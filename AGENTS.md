@@ -6,19 +6,22 @@ Aplicação web progressiva (PWA) 100% client-side e offline-first para afinaç�
 Documentos de referência (fonte da verdade, nesta ordem em caso de conflito): `spec.md` (comportamento e matemática) > `ds.md` (interface) > `tasks.md` (ordem de execução) > este arquivo (como escrever o código).
  
 ## 2. Stack Tecnológica (decisão fechada)
-- **Framework:** Next.js (App Router) com React. O projeto já existe; manter a versão instalada. Uso **somente client-side**: sem API Routes, Server Actions, banco ou qualquer dependência de servidor. Preferir `output: 'export'` (build estático) em `next.config.ts`, para hospedar em qualquer host estático.
+- **Framework:** Next.js (App Router) com React. O projeto já existe; manter a versão instalada (Next 16.4.6, React 19.3). Uso **somente client-side**: sem API Routes, Server Actions, banco ou qualquer dependência de servidor. Preferir `output: 'export'` (build estático) em `next.config.ts`, para hospedar em qualquer host estático.
 - **Linguagem:** TypeScript com `strict: true` (e `noUncheckedIndexedAccess: true`).
 - **Estilização:** Tailwind CSS.
 - **Áudio:** Web Audio API (`AudioContext`, `MediaStreamAudioSourceNode`, `AudioWorkletNode`, `OscillatorNode`/`PeriodicWave`, `GainNode`).
-- **Testes:** Vitest (validação matemática do motor DSP e da máquina de estados). O DSP é testado em ambiente `node`, sem depender do Next.
-- **PWA:** `app/manifest.ts` + Service Worker via Serwist (precache de todos os assets, incluindo o worklet). O suporte do Serwist a Webpack/Turbopack depende da versão do Next instalada; seguir a documentação do pacote correspondente (`@serwist/next` ou `@serwist/turbopack`) e, se for o caso, usar `next build --webpack`.
+- **Testes:** Vitest 3.2.4 (validação matemática do motor DSP e da máquina de estados). Tudo roda em ambiente `node`, sem depender do Next; componentes são testados com `renderToStaticMarkup`. A suíte completa leva ~27 s, quase todo o tempo em `dsp-acceptance.test.ts` (A2 ≈ 17 s): durante iteração, rodar só o arquivo afetado (`npx vitest run <arquivo>`) e a suíte completa antes de concluir.
+- **PWA:** `app/manifest.ts` + Service Worker via Serwist (precache de todos os assets, incluindo o worklet). O suporte do Serwist a Webpack/Turbopack depende da versão do Next instalada; seguir a documentação do pacote correspondente (`@serwist/next` ou `@serwist/turbopack`) e, se for o caso, usar `next build --webpack`. Estado atual: `@serwist/next` 9.5.15 com `next build --webpack` (script `build`).
+  - `public/sw.js` é **gerado** pelo build a partir de `app/sw.ts`: nunca editar à mão.
+  - Em `additionalPrecacheEntries`, `revision: null` só é aceitável para URLs com hash de conteúdo. URLs estáveis (`/`, `/worklets/pitch-processor.js`, ícones) precisam de `revision` que mude a cada build/alteração; caso contrário o SW mantém a versão antiga para sempre e uma atualização pode quebrar o app instalado.
+  - Não ativar recursos de servidor/experimentais do Next (`cacheComponents`, PPR, `experimental.*`) sem justificativa registrada em "Decisões" do `spec.md`.
 - **Offline real:** proibido CDN, Google Fonts via `<link>` ou qualquer recurso externo. Usar fonte do sistema (`system-ui`) ou `next/font` (que hospeda a fonte no próprio build).
 ## 3. Estrutura de Pastas
 ```
 public/
   worklets/pitch-processor.js      # AudioWorklet (JS puro + // @ts-check + JSDoc)
   icons/                           # 192, 512, maskable-512, apple-touch-icon
-src/                               # (ou raiz, conforme o projeto existente)
+(raiz do projeto: não há pasta src/)
   app/
     layout.tsx                     # metadata + viewport (themeColor, viewportFit)
     manifest.ts                    # Web App Manifest
@@ -31,10 +34,13 @@ src/                               # (ou raiz, conforme o projeto existente)
     smoother.ts                    # mediana + EMA
     tuning-state.ts                # detecção -> estado de UI (modos, histerese, hold)
     messages.ts                    # tipos das mensagens worklet <-> main
+    inactivity.ts                  # prazo de inatividade (IDLE_TIMEOUT_MS) com nowMs injetado
     test-utils/signals.ts          # geradores sintéticos (senoide, harmônicos, ruído com seed)
     *.test.ts
   hooks/                           # useTuner, useReferenceTone, useWakeLock ("use client")
+    audio-context.ts               # AudioContext único compartilhado por leases + suspensão da detecção
   components/                      # Tuner, TunerMeter, StringSelector, ActionBar ("use client")
+    tuner-utils.ts                 # mensagens de status e (de)serialização do modo
 ```
  
 ## 4. Regras de Arquitetura e Código
@@ -64,7 +70,8 @@ src/                               # (ou raiz, conforme o projeto existente)
 - Componentes pequenos, legíveis, sem over-engineering. Sem bibliotecas de estado global; `useState`/`useReducer` bastam.
 ## 6. Fluxo de Trabalho do Agente
 1. Executar **uma tarefa por vez** de `tasks.md`, na ordem. Não antecipar tarefas futuras.
-2. Ao terminar: `npm run typecheck && npm run test` verdes, marcar o checkbox e listar arquivos criados/alterados.
+2. Ao terminar: `npm run typecheck && npm run lint && npm run test` verdes, marcar o checkbox e listar arquivos criados/alterados. Manter `tasks.md` fiel ao código: não deixar desmarcada uma tarefa já implementada nem marcar uma tarefa ainda não validada.
+   - Tarefas com critério manual (dispositivo real, violão, celular, modo avião, medição de A6–A12) só são marcadas depois de registrar a evidência em "Decisões" do `spec.md`: dispositivo/navegador, valores medidos e constantes finais. Sem evidência, a tarefa fica aberta e isso é informado ao usuário.
 3. Ambiguidade ou conflito entre documentos: parar e perguntar. Decisões tomadas são registradas na seção "Decisões" do `spec.md`.
 4. Não adicionar funcionalidades fora do escopo do MVP (ver `spec.md`, seção 2).
 ## 7. Scripts esperados
