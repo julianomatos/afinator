@@ -2,21 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { detectPitch, rms } from "@/lib/audio/yin";
-import {
-  RmsGate,
-  TuningStateMachine,
-  type TunerMode,
-  type TuningState,
-} from "@/lib/audio/tuning-state";
-import { MANUAL_LOCK_WINDOW_CENTS } from "@/lib/audio/constants";
-import { centsBetween, STRINGS } from "@/lib/audio/pitch";
-import { isWorkletFrame } from "@/lib/audio/messages";
 import { AUTO_RESUME_TIMEOUT_MS } from "@/lib/audio/constants";
-import {
-  updateInactivity,
-  type InactivityState,
-} from "@/lib/audio/inactivity";
+import { TunerFramePipeline } from "@/lib/audio/frame-pipeline";
+import { isWorkletFrame } from "@/lib/audio/messages";
+import { STRINGS } from "@/lib/audio/pitch";
+import type { TunerMode, TuningState } from "@/lib/audio/tuning-state";
 import {
   isPitchDetectionSuspended,
   sharedAudioContextManager,
@@ -86,17 +76,10 @@ export function useTuner(mode: TunerMode): UseTunerResult {
   const workletRef = useRef<AudioWorkletNode | null>(null);
   const silentGainRef = useRef<GainNode | null>(null);
   const contextStateChangeRef = useRef<(() => void) | null>(null);
-  const tuningMachineRef = useRef<TuningStateMachine | null>(null);
-  const analysisGateRef = useRef<RmsGate | null>(null);
-  const inactivityStateRef = useRef<InactivityState>({
-    lastActivityAtMs: null,
-  });
+  const pipelineRef = useRef<TunerFramePipeline | null>(null);
 
-  if (tuningMachineRef.current === null) {
-    tuningMachineRef.current = new TuningStateMachine();
-  }
-  if (analysisGateRef.current === null) {
-    analysisGateRef.current = new RmsGate();
+  if (pipelineRef.current === null) {
+    pipelineRef.current = new TunerFramePipeline();
   }
 
   const updateStatus = useCallback((nextStatus: TunerStatus) => {
@@ -137,9 +120,7 @@ export function useTuner(mode: TunerMode): UseTunerResult {
       contextLease.release();
     }
 
-    tuningMachineRef.current?.reset();
-    analysisGateRef.current?.reset();
-    inactivityStateRef.current = { lastActivityAtMs: null };
+    pipelineRef.current?.reset();
     if (clearTuning) {
       setTuning(NO_TUNING_SIGNAL);
     }
@@ -317,39 +298,22 @@ export function useTuner(mode: TunerMode): UseTunerResult {
           return;
         }
 
+        const pipeline = pipelineRef.current;
+        if (pipeline === null) {
+          return;
+        }
         try {
-          const frameRms = rms(event.data.samples);
           const nowMs = performance.now();
-          const detectionSuppressed = isPitchDetectionSuspended(nowMs);
-          if (detectionSuppressed) {
-            analysisGateRef.current?.reset();
-          }
-          const gateOpen = detectionSuppressed
-            ? false
-            : (analysisGateRef.current?.update(frameRms) ?? false);
-          const detection = gateOpen
-            ? detectPitch(event.data.samples, event.data.sampleRate)
-            : null;
-          const mode = modeRef.current;
-          const hasValidReading =
-            detection !== null && isAcceptedDetection(detection.freq, mode);
-          const nextTuning = tuningMachineRef.current?.process({
-            detection,
-            rms: frameRms,
+          const result = pipeline.process({
+            samples: event.data.samples,
+            sampleRate: event.data.sampleRate,
             nowMs,
-            mode,
+            mode: modeRef.current,
+            detectionSuspended: isPitchDetectionSuspended(nowMs),
           });
-          if (nextTuning !== undefined) {
-            setTuning(nextTuning);
-          }
-          const inactivity = updateInactivity(
-            inactivityStateRef.current,
-            nowMs,
-            hasValidReading,
-            detectionSuppressed,
-          );
-          inactivityStateRef.current = inactivity.state;
-          if (inactivity.shouldPause) {
+          // Same reference when unchanged (e.g. silence), so React skips the render.
+          setTuning(result.tuning);
+          if (result.shouldPause) {
             pause("inactivity");
           }
         } catch (error: unknown) {
@@ -360,9 +324,7 @@ export function useTuner(mode: TunerMode): UseTunerResult {
       source.connect(worklet);
       worklet.connect(silentGain);
       silentGain.connect(context.destination);
-      inactivityStateRef.current = {
-        lastActivityAtMs: performance.now(),
-      };
+      pipelineRef.current?.start(performance.now());
       updateStatus({ kind: "listening" });
     } catch (error: unknown) {
       if (sessionIdRef.current !== sessionId) {
@@ -444,18 +406,6 @@ function stopMediaStream(stream: MediaStream): void {
   for (const track of stream.getTracks()) {
     track.stop();
   }
-}
-
-function isAcceptedDetection(frequencyHz: number, mode: TunerMode): boolean {
-  if (mode.kind === "auto") {
-    return true;
-  }
-  const targetString = STRINGS[mode.stringIndex];
-  return (
-    targetString !== undefined &&
-    Math.abs(centsBetween(frequencyHz, targetString.frequency)) <=
-      MANUAL_LOCK_WINDOW_CENTS
-  );
 }
 
 function resumeAudioContextWithTimeout(

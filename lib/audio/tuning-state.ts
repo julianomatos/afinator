@@ -53,18 +53,16 @@ export interface TuningFrame {
 export class RmsGate {
   private open = false;
 
-  update(frameRms: number): boolean {
+  /** Returns what `update` would return for this level, without changing the gate. */
+  peek(frameRms: number): boolean {
     if (!Number.isFinite(frameRms) || frameRms < 0) {
       throw new RangeError("rms must be a finite non-negative number");
     }
+    return this.open ? frameRms >= RMS_GATE_OFF : frameRms > RMS_GATE_ON;
+  }
 
-    if (this.open) {
-      if (frameRms < RMS_GATE_OFF) {
-        this.open = false;
-      }
-    } else if (frameRms > RMS_GATE_ON) {
-      this.open = true;
-    }
+  update(frameRms: number): boolean {
+    this.open = this.peek(frameRms);
     return this.open;
   }
 
@@ -84,6 +82,20 @@ export class TuningStateMachine {
   private previousModeKey: string | null = null;
   private inTune = false;
   private inTuneFrames = 0;
+  private accepted = false;
+
+  /** Whether the last processed frame carried a reading accepted by gate and manual lock. */
+  get lastFrameAccepted(): boolean {
+    return this.accepted;
+  }
+
+  /**
+   * Whether the next frame at this RMS level would pass the amplitude gate.
+   * Lets callers skip YIN on gated frames while this machine stays the only gate.
+   */
+  wouldGateOpen(frameRms: number): boolean {
+    return this.rmsGate.peek(frameRms);
+  }
 
   /** Applies gate, lock, smoothing, hold, and tuning-state hysteresis to a frame. */
   process(frame: TuningFrame): TuningState {
@@ -104,12 +116,12 @@ export class TuningStateMachine {
 
     const gateOpen = this.rmsGate.update(frame.rms);
     const targetString = getTargetString(frame.mode);
-
-    if (
+    this.accepted =
       gateOpen &&
       frame.detection !== null &&
-      this.isWithinManualLock(frame.detection, targetString)
-    ) {
+      this.isWithinManualLock(frame.detection, targetString);
+
+    if (this.accepted && frame.detection !== null) {
       this.lastMidiFloat = this.smoother.push(
         freqToMidiFloat(frame.detection.freq),
       );
@@ -134,6 +146,7 @@ export class TuningStateMachine {
   reset(): void {
     this.clearSignalState();
     this.rmsGate.reset();
+    this.accepted = false;
     this.lastProcessedAtMs = null;
     this.previousModeKey = null;
   }

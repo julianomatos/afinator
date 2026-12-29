@@ -35,6 +35,7 @@ public/
     tuning-state.ts                # detecção -> estado de UI (modos, histerese, hold)
     messages.ts                    # tipos das mensagens worklet <-> main
     inactivity.ts                  # prazo de inatividade (IDLE_TIMEOUT_MS) com nowMs injetado
+    frame-pipeline.ts              # frame bruto -> gate -> YIN -> tuning-state -> inatividade (único caminho por frame)
     test-utils/signals.ts          # geradores sintéticos (senoide, harmônicos, ruído com seed)
     *.test.ts
   hooks/                           # useTuner, useReferenceTone, useWakeLock ("use client")
@@ -48,6 +49,7 @@ public/
 - **Separação estrita DSP vs. UI:**
   - `yin.ts`, `pitch.ts`, `smoother.ts` e `tuning-state.ts` são funções/classes puras, sem importar React, DOM ou Web Audio. Recebem `sampleRate` como argumento (nunca assumir 44100 ou 48000).
   - Componentes apenas consomem o estado já processado e suavizado.
+  - Hooks não reimplementam regra de DSP: o processamento por frame passa só por `TunerFramePipeline`; gate RMS e janela do modo Manual existem apenas em `tuning-state.ts`.
   - Determinismo: nenhum `Math.random()` ou `Date.now()` dentro de `lib/audio`. Tempo entra como parâmetro (`nowMs`); testes usam PRNG com seed.
 - **Captura fora da main thread:**
   - Proibido `ScriptProcessorNode` (depreciado).

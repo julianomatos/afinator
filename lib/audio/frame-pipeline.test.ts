@@ -1,0 +1,241 @@
+import { describe, expect, test } from "vitest";
+
+import { IDLE_TIMEOUT_MS, RMS_GATE_OFF, RMS_GATE_ON } from "@/lib/audio/constants";
+import { TunerFramePipeline } from "@/lib/audio/frame-pipeline";
+import { centsBetween, STRINGS } from "@/lib/audio/pitch";
+import { generateSineWave } from "@/lib/audio/test-utils/signals";
+import { RmsGate, type TunerMode } from "@/lib/audio/tuning-state";
+
+const FRAME_LENGTH = 4096;
+const FRAME_MS = 43;
+const AUTO: TunerMode = { kind: "auto" };
+const E2_LOCKED: TunerMode = { kind: "manual", stringIndex: 0 };
+
+function stringFrequency(stringIndex: number): number {
+  const string = STRINGS[stringIndex];
+  if (string === undefined) {
+    throw new RangeError("unknown string");
+  }
+  return string.frequency;
+}
+
+/** Sine frame whose RMS equals `rmsLevel` (sine RMS = amplitude / sqrt 2). */
+function sineFrame(frequencyHz: number, sampleRate: number, rmsLevel = 0.1) {
+  return generateSineWave({
+    frequencyHz,
+    sampleRate,
+    length: FRAME_LENGTH,
+    amplitude: rmsLevel * Math.SQRT2,
+  });
+}
+
+const SILENCE = new Float32Array(FRAME_LENGTH);
+
+describe("TunerFramePipeline", () => {
+  test.each([44100, 48000])(
+    "detects every open string from raw samples at %i Hz",
+    (sampleRate) => {
+      for (const string of STRINGS) {
+        const pipeline = new TunerFramePipeline();
+        pipeline.start(0);
+        const result = pipeline.process({
+          samples: sineFrame(string.frequency, sampleRate),
+          sampleRate,
+          nowMs: FRAME_MS,
+          mode: AUTO,
+          detectionSuspended: false,
+        });
+
+        expect(result.hasValidReading).toBe(true);
+        expect(result.tuning.highlightedStringIndex).toBe(string.stringIndex);
+        expect(result.tuning.note?.name).toBe(string.name);
+        expect(result.tuning.note?.octave).toBe(string.octave);
+        const frequency = result.tuning.frequency;
+        expect(frequency).not.toBeNull();
+        if (frequency !== null) {
+          expect(Math.abs(centsBetween(frequency, string.frequency))).toBeLessThan(1.5);
+        }
+      }
+    },
+  );
+
+  test("reuses the same state object across silent frames", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(0);
+    const first = pipeline.process({
+      samples: SILENCE,
+      sampleRate: 48000,
+      nowMs: FRAME_MS,
+      mode: AUTO,
+      detectionSuspended: false,
+    });
+    const second = pipeline.process({
+      samples: SILENCE,
+      sampleRate: 48000,
+      nowMs: 2 * FRAME_MS,
+      mode: AUTO,
+      detectionSuspended: false,
+    });
+
+    expect(first.tuning.status).toBe("no-signal");
+    expect(second.tuning).toBe(first.tuning);
+  });
+
+  test("keeps analysing a decaying string between the gate thresholds", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(0);
+    const frequency = stringFrequency(1);
+    const between = (RMS_GATE_ON + RMS_GATE_OFF) / 2;
+
+    const loud = pipeline.process({
+      samples: sineFrame(frequency, 48000, RMS_GATE_ON * 2),
+      sampleRate: 48000,
+      nowMs: FRAME_MS,
+      mode: AUTO,
+      detectionSuspended: false,
+    });
+    const decaying = pipeline.process({
+      samples: sineFrame(frequency, 48000, between),
+      sampleRate: 48000,
+      nowMs: 2 * FRAME_MS,
+      mode: AUTO,
+      detectionSuspended: false,
+    });
+
+    expect(loud.hasValidReading).toBe(true);
+    expect(decaying.hasValidReading).toBe(true);
+  });
+
+  test("does not open the gate from silence at a level between the thresholds", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(0);
+    const result = pipeline.process({
+      samples: sineFrame(stringFrequency(1), 48000, (RMS_GATE_ON + RMS_GATE_OFF) / 2),
+      sampleRate: 48000,
+      nowMs: FRAME_MS,
+      mode: AUTO,
+      detectionSuspended: false,
+    });
+
+    expect(result.hasValidReading).toBe(false);
+    expect(result.tuning.status).toBe("no-signal");
+  });
+
+  test("ignores the reference tone and does not time out while it plays", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(0);
+    const tone = sineFrame(stringFrequency(0), 48000);
+
+    const during = pipeline.process({
+      samples: tone,
+      sampleRate: 48000,
+      nowMs: IDLE_TIMEOUT_MS + 1,
+      mode: AUTO,
+      detectionSuspended: true,
+    });
+    expect(during.hasValidReading).toBe(false);
+    expect(during.tuning.status).toBe("no-signal");
+    expect(during.shouldPause).toBe(false);
+
+    const afterTail = pipeline.process({
+      samples: SILENCE,
+      sampleRate: 48000,
+      nowMs: IDLE_TIMEOUT_MS + 2,
+      mode: AUTO,
+      detectionSuspended: false,
+    });
+    expect(afterTail.shouldPause).toBe(false);
+  });
+
+  test("closes the gate after the reference tone, so the tail cannot read the tone", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(0);
+    const frequency = stringFrequency(0);
+
+    pipeline.process({
+      samples: sineFrame(frequency, 48000),
+      sampleRate: 48000,
+      nowMs: FRAME_MS,
+      mode: AUTO,
+      detectionSuspended: false,
+    });
+    pipeline.process({
+      samples: sineFrame(frequency, 48000),
+      sampleRate: 48000,
+      nowMs: 2 * FRAME_MS,
+      mode: AUTO,
+      detectionSuspended: true,
+    });
+    const quietAfter = pipeline.process({
+      samples: sineFrame(frequency, 48000, (RMS_GATE_ON + RMS_GATE_OFF) / 2),
+      sampleRate: 48000,
+      nowMs: 3 * FRAME_MS,
+      mode: AUTO,
+      detectionSuspended: false,
+    });
+
+    expect(quietAfter.hasValidReading).toBe(false);
+  });
+
+  test("counts only readings inside the manual lock as activity", () => {
+    const outsideLock = new TunerFramePipeline();
+    outsideLock.start(0);
+    const a2 = outsideLock.process({
+      samples: sineFrame(stringFrequency(1), 48000),
+      sampleRate: 48000,
+      nowMs: IDLE_TIMEOUT_MS,
+      mode: E2_LOCKED,
+      detectionSuspended: false,
+    });
+    expect(a2.hasValidReading).toBe(false);
+    expect(a2.shouldPause).toBe(true);
+
+    const insideLock = new TunerFramePipeline();
+    insideLock.start(0);
+    const e2 = insideLock.process({
+      samples: sineFrame(stringFrequency(0), 48000),
+      sampleRate: 48000,
+      nowMs: IDLE_TIMEOUT_MS,
+      mode: E2_LOCKED,
+      detectionSuspended: false,
+    });
+    expect(e2.hasValidReading).toBe(true);
+    expect(e2.shouldPause).toBe(false);
+  });
+
+  test("pauses after the idle timeout of silence and reset clears the timer", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(1_000);
+    const frame = (nowMs: number) =>
+      pipeline.process({
+        samples: SILENCE,
+        sampleRate: 48000,
+        nowMs,
+        mode: AUTO,
+        detectionSuspended: false,
+      });
+
+    expect(frame(1_000 + IDLE_TIMEOUT_MS - 1).shouldPause).toBe(false);
+    expect(frame(1_000 + IDLE_TIMEOUT_MS).shouldPause).toBe(true);
+
+    pipeline.reset();
+    pipeline.start(500_000);
+    expect(frame(500_001).shouldPause).toBe(false);
+  });
+});
+
+describe("RmsGate.peek", () => {
+  test("predicts update without changing the gate", () => {
+    const gate = new RmsGate();
+    const between = (RMS_GATE_ON + RMS_GATE_OFF) / 2;
+
+    expect(gate.peek(between)).toBe(false);
+    expect(gate.peek(RMS_GATE_ON * 2)).toBe(true);
+    expect(gate.update(between)).toBe(false);
+
+    expect(gate.update(RMS_GATE_ON * 2)).toBe(true);
+    expect(gate.peek(between)).toBe(true);
+    expect(gate.peek(RMS_GATE_OFF / 2)).toBe(false);
+    expect(gate.update(between)).toBe(true);
+  });
+});
