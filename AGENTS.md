@@ -10,7 +10,7 @@ Documentos de referência (fonte da verdade, nesta ordem em caso de conflito): `
 - **Linguagem:** TypeScript com `strict: true` (e `noUncheckedIndexedAccess: true`).
 - **Estilização:** Tailwind CSS.
 - **Áudio:** Web Audio API (`AudioContext`, `MediaStreamAudioSourceNode`, `AudioWorkletNode`, `OscillatorNode`/`PeriodicWave`, `GainNode`).
-- **Testes:** Vitest 3.2.4 (validação matemática do motor DSP e da máquina de estados). Tudo roda em ambiente `node`, sem depender do Next; componentes são testados com `renderToStaticMarkup`. A suíte completa leva ~27 s, quase todo o tempo em `dsp-acceptance.test.ts` (A2 ≈ 17 s): durante iteração, rodar só o arquivo afetado (`npx vitest run <arquivo>`) e a suíte completa antes de concluir.
+- **Testes:** Vitest 3.2.4 (validação matemática do motor DSP e da máquina de estados). Tudo roda em ambiente `node`, sem depender do Next; componentes são testados com `renderToStaticMarkup`. Exceção: testes de ciclo de vida de hooks (`*.lifecycle.test.tsx`) usam `// @vitest-environment jsdom` no topo do arquivo, `@testing-library/react` com `StrictMode` e os fakes de `hooks/test-utils/fake-web-audio.ts`; o ambiente padrão continua `node`. Mudanças em `useTuner` devem manter esses testes verdes. A suíte completa leva ~27 s, quase todo o tempo em `dsp-acceptance.test.ts` (A2 ≈ 17 s): durante iteração, rodar só o arquivo afetado (`npx vitest run <arquivo>`) e a suíte completa antes de concluir.
 - **PWA:** `app/manifest.ts` + Service Worker via Serwist (precache de todos os assets, incluindo o worklet). O suporte do Serwist a Webpack/Turbopack depende da versão do Next instalada; seguir a documentação do pacote correspondente (`@serwist/next` ou `@serwist/turbopack`) e, se for o caso, usar `next build --webpack`. Estado atual: `@serwist/next` 9.5.15 com `next build --webpack` (script `build`).
   - `public/sw.js` é **gerado** pelo build a partir de `app/sw.ts`: nunca editar à mão.
   - Em `additionalPrecacheEntries`, `revision: null` só é aceitável para URLs com hash de conteúdo. URLs estáveis (`/`, `/worklets/pitch-processor.js`, ícones) precisam de `revision` que mude a cada build/alteração; caso contrário o SW mantém a versão antiga para sempre e uma atualização pode quebrar o app instalado.
@@ -39,6 +39,7 @@ public/
     test-utils/signals.ts          # geradores sintéticos (senoide, harmônicos, ruído com seed)
     *.test.ts
   hooks/                           # useTuner, useReferenceTone, useWakeLock ("use client")
+    test-utils/fake-web-audio.ts   # fakes de AudioContext, worklet e getUserMedia para testes jsdom
     audio-context.ts               # AudioContext único compartilhado por leases + suspensão da detecção
   components/                      # Tuner, TunerMeter, StringSelector, ActionBar ("use client")
     tuner-utils.ts                 # mensagens de status e (de)serialização do modo
