@@ -38,7 +38,7 @@ public/
     frame-pipeline.ts              # frame bruto -> gate -> YIN -> tuning-state -> inatividade (único caminho por frame)
     frame-timing.ts                # estatísticas de custo por frame e latência (painel ?debug, critério A9)
     level-meter.ts                 # RMS -> dBFS -> degrau da barra de nível (RF13)
-    tuning-progress.ts             # ✓ por corda (RF10): marcar/desmarcar com TUNED_CONFIRM_MS, nowMs injetado
+    tuning-progress.ts             # ✓ por corda (RF10) e avanço automático no Manual (RF11), nowMs injetado
     test-utils/signals.ts          # geradores sintéticos (senoide, harmônicos, ruído com seed)
     *.test.ts
   lib/settings.ts                  # ajustes persistidos (spec 10.2): tipo, padrões, type guard, migração; storage injetado

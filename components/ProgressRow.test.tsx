@@ -5,7 +5,7 @@ import { ProgressRow } from "@/components/ProgressRow";
 import type { TuningProgress } from "@/lib/audio/tuning-progress";
 
 function progress(tuned: readonly boolean[]): TuningProgress {
-  return { tuned, tunedCount: tuned.filter(Boolean).length };
+  return { tuned, tunedCount: tuned.filter(Boolean).length, nextStringIndex: null };
 }
 
 describe("ProgressRow", () => {

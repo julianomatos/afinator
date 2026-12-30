@@ -4,10 +4,13 @@ import { useEffect, useId, useRef } from "react";
 
 import type { Notation, Settings } from "@/lib/settings";
 
+/** Fields the settings sheet can change in this build. */
+export type SettingsPatch = Partial<Pick<Settings, "notation" | "autoAdvance">>;
+
 interface SettingsSheetProps {
   readonly open: boolean;
   readonly settings: Settings;
-  readonly onChange: (patch: Partial<Pick<Settings, "notation">>) => void;
+  readonly onChange: (patch: SettingsPatch) => void;
   /** Called after the sheet closes (button, backdrop or Esc). */
   readonly onClose: () => void;
 }
@@ -32,6 +35,8 @@ export function SettingsSheet({ open, settings, onChange, onClose }: SettingsShe
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const notationLabelId = useId();
+  const autoAdvanceLabelId = useId();
+  const autoAdvanceDescriptionId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -113,6 +118,37 @@ export function SettingsSheet({ open, settings, onChange, onClose }: SettingsShe
             })}
           </div>
         </div>
+
+        <button
+          aria-checked={settings.autoAdvance}
+          aria-describedby={autoAdvanceDescriptionId}
+          aria-labelledby={autoAdvanceLabelId}
+          className="flex min-h-14 w-full touch-manipulation select-none items-center justify-between gap-4 border-t border-zinc-800 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+          onClick={() => onChange({ autoAdvance: !settings.autoAdvance })}
+          role="switch"
+          type="button"
+        >
+          <span className="min-w-0">
+            <span className="block text-base" id={autoAdvanceLabelId}>
+              Avançar para a próxima corda
+            </span>
+            <span className="block text-sm text-zinc-400" id={autoAdvanceDescriptionId}>
+              No modo Manual, passa para a próxima corda depois de afinar
+            </span>
+          </span>
+          <span
+            aria-hidden="true"
+            className={`relative h-6 w-11 shrink-0 rounded-full border transition-colors motion-reduce:transition-none ${
+              settings.autoAdvance ? "border-emerald-500 bg-emerald-500" : "border-zinc-800 bg-zinc-600"
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 h-4.5 w-4.5 rounded-full bg-zinc-50 transition-[left] motion-reduce:transition-none ${
+                settings.autoAdvance ? "left-[1.375rem]" : "left-0.5"
+              }`}
+            />
+          </span>
+        </button>
       </div>
     </dialog>
   );

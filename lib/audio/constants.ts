@@ -112,3 +112,12 @@ export const LEVEL_METER_STEP_DB = 5;
  * which starts sharp, so the attack does not remove the mark.
  */
 export const TUNED_CONFIRM_MS = 500;
+
+/** Wait between a locked string's ✓ and the automatic move to the next string, in milliseconds. */
+export const ADVANCE_DELAY_MS = 800;
+
+/**
+ * After an automatic advance, readings are ignored for this long while the
+ * previous string still rings, in milliseconds. Inactivity does not count.
+ */
+export const ADVANCE_SETTLE_MS = 1000;

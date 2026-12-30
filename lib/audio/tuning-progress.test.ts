@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 
-import { TUNED_CONFIRM_MS } from "@/lib/audio/constants";
+import { ADVANCE_DELAY_MS, ADVANCE_SETTLE_MS, TUNED_CONFIRM_MS } from "@/lib/audio/constants";
 import { noteFromFreq, STRINGS } from "@/lib/audio/pitch";
-import { TuningProgressTracker } from "@/lib/audio/tuning-progress";
+import { findNextUntunedString, TuningProgressTracker } from "@/lib/audio/tuning-progress";
 import type { TunerMode, TuningState, TuningStatus } from "@/lib/audio/tuning-state";
 
 const FRAME_MS = 43;
@@ -187,5 +187,140 @@ describe("A14 — reset", () => {
     tracker.update({ tuning: reading(1, "in-tune"), mode: AUTO, nowMs: 1000 + TUNED_CONFIRM_MS });
 
     expect(tracker.progress.tuned).toEqual([true, false, false, false, false, false]);
+  });
+});
+
+const manual = (stringIndex: number): TunerMode => ({ kind: "manual", stringIndex });
+
+/** Marks `stringIndex` in Manual (lock on it); returns the time of the frame that marked it. */
+function markLocked(
+  tracker: TuningProgressTracker,
+  stringIndex: number,
+  fromMs: number,
+  autoAdvance = true,
+): number {
+  for (let nowMs = fromMs; nowMs <= fromMs + 2 * TUNED_CONFIRM_MS; nowMs += FRAME_MS) {
+    tracker.update({ tuning: reading(stringIndex, "in-tune"), mode: manual(stringIndex), nowMs, autoAdvance, accepted: true });
+    if (tracker.progress.tuned[stringIndex] === true) {
+      return nowMs;
+    }
+  }
+  throw new Error("string was not marked");
+}
+
+describe("A15 — automatic advance", () => {
+  test("constants match spec.md 10.6", () => {
+    expect([ADVANCE_DELAY_MS, ADVANCE_SETTLE_MS]).toEqual([800, 1000]);
+  });
+
+  test("next untuned string skips marked ones and wraps around", () => {
+    expect(findNextUntunedString([true, true, true, false, false, false], 0)).toBe(3);
+    expect(findNextUntunedString([false, true, true, true, true, true], 5)).toBe(0);
+    expect(findNextUntunedString([true, true, true, true, true, true], 2)).toBeNull();
+  });
+
+  test("with E2 locked and marked, moves after ADVANCE_DELAY_MS to the next string without ✓", () => {
+    const tracker = new TuningProgressTracker();
+    // A2 and D3 already tuned in Auto.
+    feed(tracker, reading(1, "in-tune"), 0, 600);
+    feed(tracker, reading(2, "in-tune"), 700, 600);
+
+    const markedAt = markLocked(tracker, 0, 2000);
+    const before = tracker.update({ tuning: reading(0, "in-tune"), mode: manual(0), nowMs: markedAt + ADVANCE_DELAY_MS - 1, autoAdvance: true, accepted: true });
+    const at = tracker.update({ tuning: reading(0, "in-tune"), mode: manual(0), nowMs: markedAt + ADVANCE_DELAY_MS, autoAdvance: true, accepted: true });
+
+    expect(before.advanceTo).toBeNull();
+    expect(at.advanceTo).toBe(3);
+    expect(at.progress.nextStringIndex).toBe(3);
+  });
+
+  test("readings during ADVANCE_SETTLE_MS are ignored, then counting resumes", () => {
+    const tracker = new TuningProgressTracker();
+    const markedAt = markLocked(tracker, 0, 0);
+    const advancedAt = markedAt + ADVANCE_DELAY_MS;
+    tracker.update({ tuning: reading(0, "in-tune"), mode: manual(0), nowMs: advancedAt, autoAdvance: true });
+
+    expect(tracker.isSettling(advancedAt)).toBe(true);
+    expect(tracker.isSettling(advancedAt + ADVANCE_SETTLE_MS - 1)).toBe(true);
+    expect(tracker.isSettling(advancedAt + ADVANCE_SETTLE_MS)).toBe(false);
+
+    // In tune on A2 during the whole window: does not count towards the ✓.
+    for (let nowMs = advancedAt; nowMs < advancedAt + ADVANCE_SETTLE_MS; nowMs += FRAME_MS) {
+      tracker.update({ tuning: reading(1, "in-tune"), mode: manual(1), nowMs, autoAdvance: true, accepted: true });
+    }
+    const settleEnd = advancedAt + ADVANCE_SETTLE_MS;
+    tracker.update({ tuning: reading(1, "in-tune"), mode: manual(1), nowMs: settleEnd + TUNED_CONFIRM_MS - 1, autoAdvance: true });
+    expect(tracker.progress.tuned[1]).toBe(false);
+  });
+
+  test("'Próxima' lasts through the settle window and ends on the first accepted reading", () => {
+    const tracker = new TuningProgressTracker();
+    const advancedAt = markLocked(tracker, 0, 0) + ADVANCE_DELAY_MS;
+    tracker.update({ tuning: reading(0, "in-tune"), mode: manual(0), nowMs: advancedAt, autoAdvance: true });
+    const settleEnd = advancedAt + ADVANCE_SETTLE_MS;
+
+    tracker.update({ tuning: reading(1, "near", 10), mode: manual(1), nowMs: settleEnd - 1, autoAdvance: true, accepted: true });
+    expect(tracker.progress.nextStringIndex).toBe(1);
+    tracker.update({ tuning: reading(1, "no-signal"), mode: manual(1), nowMs: settleEnd, autoAdvance: true, accepted: false });
+    expect(tracker.progress.nextStringIndex).toBe(1);
+    tracker.update({ tuning: reading(1, "near", 10), mode: manual(1), nowMs: settleEnd + FRAME_MS, autoAdvance: true, accepted: true });
+    expect(tracker.progress.nextStringIndex).toBeNull();
+  });
+
+  test("'Próxima' ends when the user moves the lock elsewhere", () => {
+    const tracker = new TuningProgressTracker();
+    const advancedAt = markLocked(tracker, 0, 0) + ADVANCE_DELAY_MS;
+    tracker.update({ tuning: reading(0, "in-tune"), mode: manual(0), nowMs: advancedAt, autoAdvance: true });
+    tracker.update({ tuning: reading(4, "no-signal"), mode: AUTO, nowMs: advancedAt + ADVANCE_SETTLE_MS, autoAdvance: true });
+    expect(tracker.progress.nextStringIndex).toBeNull();
+  });
+
+  test("with every string marked it does not advance", () => {
+    const tracker = new TuningProgressTracker();
+    for (const stringIndex of [0, 1, 2, 3, 4]) {
+      feed(tracker, reading(stringIndex, "in-tune"), stringIndex * 1000, 600);
+    }
+    const markedAt = markLocked(tracker, 5, 10_000);
+    const result = tracker.update({ tuning: reading(5, "in-tune"), mode: manual(5), nowMs: markedAt + 5 * ADVANCE_DELAY_MS, autoAdvance: true });
+
+    expect(result.progress.tunedCount).toBe(6);
+    expect(result.advanceTo).toBeNull();
+    expect(tracker.isSettling(markedAt + 5 * ADVANCE_DELAY_MS)).toBe(false);
+  });
+
+  test("autoAdvance off never advances", () => {
+    const tracker = new TuningProgressTracker();
+    const markedAt = markLocked(tracker, 0, 0, false);
+    for (let nowMs = markedAt; nowMs <= markedAt + 5000; nowMs += FRAME_MS) {
+      expect(tracker.update({ tuning: reading(0, "in-tune"), mode: manual(0), nowMs, autoAdvance: false }).advanceTo).toBeNull();
+    }
+  });
+
+  test("marking in Auto never advances", () => {
+    const tracker = new TuningProgressTracker();
+    let advanced = false;
+    for (let nowMs = 0; nowMs <= 3000; nowMs += FRAME_MS) {
+      advanced ||= tracker.update({ tuning: reading(0, "in-tune"), mode: AUTO, nowMs, autoAdvance: true }).advanceTo !== null;
+    }
+    expect(tracker.progress.tuned[0]).toBe(true);
+    expect(advanced).toBe(false);
+  });
+
+  test("changing the lock during the delay cancels the advance", () => {
+    const tracker = new TuningProgressTracker();
+    const markedAt = markLocked(tracker, 0, 0);
+    tracker.update({ tuning: reading(4, "no-signal"), mode: manual(4), nowMs: markedAt + 100, autoAdvance: true });
+    const later = tracker.update({ tuning: reading(0, "in-tune"), mode: manual(0), nowMs: markedAt + ADVANCE_DELAY_MS, autoAdvance: true });
+    expect(later.advanceTo).toBeNull();
+  });
+
+  test("interrupt (pause) drops the pending advance, the window and the announcement", () => {
+    const tracker = new TuningProgressTracker();
+    const advancedAt = markLocked(tracker, 0, 0) + ADVANCE_DELAY_MS;
+    tracker.update({ tuning: reading(0, "in-tune"), mode: manual(0), nowMs: advancedAt, autoAdvance: true });
+    tracker.interrupt();
+    expect(tracker.isSettling(advancedAt + 1)).toBe(false);
+    expect(tracker.progress.nextStringIndex).toBeNull();
+    expect(tracker.progress.tuned[0]).toBe(true);
   });
 });

@@ -84,12 +84,16 @@ const NO_TUNING_SIGNAL: TuningState = {
 export interface UseTunerOptions {
   /** Measures analysis time per frame (criterion A9). Off: no extra work per frame. */
   readonly measureTiming?: boolean;
+  /** Setting `autoAdvance` (spec.md RF11). */
+  readonly autoAdvance?: boolean;
+  /** Called when the Manual lock advances automatically; the owner must set this mode. */
+  readonly onAutoAdvance?: (stringIndex: number) => void;
 }
 
 /** Connects microphone capture and the worklet to the pure DSP pipeline. */
 export function useTuner(
   mode: TunerMode,
-  { measureTiming = false }: UseTunerOptions = {},
+  { measureTiming = false, autoAdvance = false, onAutoAdvance }: UseTunerOptions = {},
 ): UseTunerResult {
   const [status, setStatus] = useState<TunerStatus>({ kind: "idle" });
   const [tuning, setTuning] = useState<TuningState>(NO_TUNING_SIGNAL);
@@ -97,6 +101,8 @@ export function useTuner(
   const [progress, setProgress] = useState<TuningProgress>(NO_PROGRESS);
   const [timing, setTiming] = useState<FrameTimingSnapshot | null>(null);
   const measureTimingRef = useRef(measureTiming);
+  const autoAdvanceRef = useRef(autoAdvance);
+  const onAutoAdvanceRef = useRef(onAutoAdvance);
   const timingStatsRef = useRef<FrameTimingStats | null>(null);
   const timingPublishedAtRef = useRef(Number.NEGATIVE_INFINITY);
   const statusRef = useRef<TunerStatus>({ kind: "idle" });
@@ -344,7 +350,13 @@ export function useTuner(
             nowMs,
             mode: modeRef.current,
             detectionSuspended: isPitchDetectionSuspended(nowMs),
+            autoAdvance: autoAdvanceRef.current,
           });
+          if (result.advanceTo !== null) {
+            // Frames arrive before React re-renders with the new mode.
+            modeRef.current = { kind: "manual", stringIndex: result.advanceTo };
+            onAutoAdvanceRef.current?.(result.advanceTo);
+          }
           if (measureTimingRef.current) {
             const finishedAtMs = performance.now();
             timingStatsRef.current ??= new FrameTimingStats();
@@ -409,6 +421,11 @@ export function useTuner(
   useEffect(() => {
     measureTimingRef.current = measureTiming;
   }, [measureTiming]);
+
+  useEffect(() => {
+    autoAdvanceRef.current = autoAdvance;
+    onAutoAdvanceRef.current = onAutoAdvance;
+  }, [autoAdvance, onAutoAdvance]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {

@@ -1,15 +1,32 @@
 import type { TunerStatus } from "@/hooks/useTuner";
 
+export interface ListeningStatusDetails {
+  /** Automatic advance just moved the lock here ("Próxima: corda N, <nota>"). */
+  readonly nextString?: { readonly stringNumber: number; readonly noteName: string } | null;
+  /** Every string of the tuning has its ✓. */
+  readonly allTuned?: boolean;
+}
+
 /**
- * Header status text. While the reference tone plays, detection is suspended,
- * so that takes precedence over the capture status (ds.md section 5).
+ * Header status text, in the priority of ds.md section 5: reference tone >
+ * error/pause/requesting > "Próxima: corda N" > "Todas as cordas afinadas" >
+ * "Ouvindo". While the tone plays detection is suspended, so it comes first.
  */
 export function getTunerStatusMessage(
   status: TunerStatus,
   referenceTonePlaying = false,
+  { nextString = null, allTuned = false }: ListeningStatusDetails = {},
 ): string {
   if (referenceTonePlaying) {
     return "Tocando referência";
+  }
+  if (status.kind === "listening") {
+    if (nextString !== null) {
+      return `Próxima: corda ${nextString.stringNumber}, ${nextString.noteName}`;
+    }
+    if (allTuned) {
+      return "✓ Todas as cordas afinadas";
+    }
   }
   switch (status.kind) {
     case "idle":

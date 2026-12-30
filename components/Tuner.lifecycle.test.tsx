@@ -253,3 +253,83 @@ describe("Tuner string progress (T22)", () => {
   });
 });
 
+describe("Tuner automatic advance (T23)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function statusText(): string {
+    return screen.getByRole("status").textContent ?? "";
+  }
+
+  async function startOnString(stringNumber: number) {
+    installFakeWebAudio();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    renderTuner();
+    await act(async () => {
+      fireEvent.click(stringButton(stringNumber));
+    });
+    const worklet = FakeAudioWorkletNode.instances.at(-1);
+    if (worklet === undefined) {
+      throw new Error("tuner did not start");
+    }
+    let nowMs = 1_000;
+    const play = (stringIndex: number, durationMs: number) => {
+      const string = STRINGS[stringIndex];
+      if (string === undefined) {
+        throw new Error("unknown string");
+      }
+      const samples = generateSineWave({
+        frequencyHz: string.frequency,
+        sampleRate: 48000,
+        length: 4096,
+        amplitude: 0.1,
+      });
+      const until = nowMs + durationMs;
+      for (; nowMs < until; nowMs += 43) {
+        now.mockReturnValue(nowMs);
+        act(() => {
+          worklet.port.emit({ type: "frame", samples, sampleRate: 48000 });
+        });
+      }
+    };
+    return { play };
+  }
+
+  test("moves the lock to the next string, announces it, then returns to 'Ouvindo'", async () => {
+    const { play } = await startOnString(6);
+    expect(stringButton(6).getAttribute("aria-pressed")).toBe("true");
+
+    play(0, 1_500);
+
+    expect(stringButton(6).getAttribute("aria-label")).toContain(", afinada");
+    expect(stringButton(5).getAttribute("aria-pressed")).toBe("true");
+    expect(statusText()).toBe("Próxima: corda 5, A");
+
+    play(1, 1_200);
+    expect(statusText()).toBe("Ouvindo");
+    expect(storedSettings()).toMatchObject({ lastMode: { kind: "manual", stringIndex: 1 } });
+  });
+
+  test("the switch in Ajustes turns it off and persists", async () => {
+    const { play } = await startOnString(6);
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Ajustes" }));
+    });
+    const toggle = screen.getByRole("switch", { name: "Avançar para a próxima corda" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(storedSettings()).toMatchObject({ autoAdvance: false });
+
+    play(0, 3_000);
+    expect(stringButton(6).getAttribute("aria-label")).toContain(", afinada");
+    expect(stringButton(6).getAttribute("aria-pressed")).toBe("true");
+    expect(statusText()).toBe("Ouvindo");
+  });
+});
+

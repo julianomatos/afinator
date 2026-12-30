@@ -15,6 +15,8 @@ export interface PipelineFrame {
   readonly mode: TunerMode;
   /** True while the reference tone (or its tail) plays; the microphone hears it. */
   readonly detectionSuspended: boolean;
+  /** Setting `autoAdvance` (spec.md RF11); off when omitted. */
+  readonly autoAdvance?: boolean;
 }
 
 export interface PipelineResult {
@@ -31,6 +33,12 @@ export interface PipelineResult {
   readonly levelDb: number;
   /** Strings marked as tuned (spec.md RF10); same object until a mark changes. */
   readonly progress: TuningProgress;
+  /**
+   * Set on the frame where the Manual lock advances automatically: the caller
+   * must switch the mode to this string. Following frames are suspended for
+   * ADVANCE_SETTLE_MS.
+   */
+  readonly advanceTo: number | null;
 }
 
 /**
@@ -69,9 +77,12 @@ export class TunerFramePipeline {
   }
 
   process(frame: PipelineFrame): PipelineResult {
-    // While suspended the frame counts as silence: the gate closes and the last
-    // reading decays through the normal hold instead of tracking the tone.
-    const frameRms = frame.detectionSuspended ? 0 : rms(frame.samples);
+    // While suspended (reference tone, or settling after an automatic advance)
+    // the frame counts as silence: the gate closes and the last reading decays
+    // through the normal hold instead of tracking the sound in the room.
+    const suspended =
+      frame.detectionSuspended || this.progressTracker.isSettling(frame.nowMs);
+    const frameRms = suspended ? 0 : rms(frame.samples);
     const detection = this.machine.wouldGateOpen(frameRms)
       ? detectPitch(frame.samples, frame.sampleRate)
       : null;
@@ -87,7 +98,7 @@ export class TunerFramePipeline {
       this.inactivity,
       frame.nowMs,
       hasValidReading,
-      frame.detectionSuspended,
+      suspended,
     );
     this.inactivity = inactivity.state;
 
@@ -96,10 +107,12 @@ export class TunerFramePipeline {
         ? this.lastTuning
         : nextTuning;
     this.lastTuning = tuning;
-    const progress = this.progressTracker.update({
+    const { progress, advanceTo } = this.progressTracker.update({
       tuning,
       mode: frame.mode,
       nowMs: frame.nowMs,
+      autoAdvance: frame.autoAdvance ?? false,
+      accepted: hasValidReading,
     });
 
     return {
@@ -109,6 +122,7 @@ export class TunerFramePipeline {
       gateOpen: this.machine.gateOpen,
       levelDb: levelStepFromRms(frameRms),
       progress,
+      advanceTo,
     };
   }
 }

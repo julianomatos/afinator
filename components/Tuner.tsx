@@ -12,7 +12,7 @@ import { ActionBar } from "@/components/ActionBar";
 import { DebugTimingPanel } from "@/components/DebugTimingPanel";
 import { LevelMeter } from "@/components/LevelMeter";
 import { ProgressRow } from "@/components/ProgressRow";
-import { SettingsSheet } from "@/components/SettingsSheet";
+import { SettingsSheet, type SettingsPatch } from "@/components/SettingsSheet";
 import { StringSelector } from "@/components/StringSelector";
 import { TunerMeter } from "@/components/TunerMeter";
 import { useReferenceTone } from "@/hooks/useReferenceTone";
@@ -28,10 +28,8 @@ import {
   writeSettings,
 } from "@/lib/settings";
 import { getTunerStatusMessage } from "@/components/tuner-utils";
+import { formatNoteName, pitchClassOf } from "@/lib/note-names";
 import { getStringSelectionMode } from "@/components/StringSelector";
-
-/** Fields the settings sheet can change in this build. */
-type SettingsPatch = Partial<Pick<Settings, "notation">>;
 
 interface SettingsSnapshot {
   readonly settings: Settings;
@@ -77,8 +75,11 @@ function createSettingsStore(): SettingsStore {
       notify();
     },
     update: (patch) => {
-      const settings = { ...snapshot.settings, ...patch };
-      if (settings.notation === snapshot.settings.notation) {
+      const settings: Settings = { ...snapshot.settings, ...patch };
+      if (
+        settings.notation === snapshot.settings.notation &&
+        settings.autoAdvance === snapshot.settings.autoAdvance
+      ) {
         return;
       }
       snapshot = { ...snapshot, settings };
@@ -124,8 +125,14 @@ export function Tuner() {
     readDebugFlag,
     () => false,
   );
+  const handleAutoAdvance = useCallback(
+    (stringIndex: number) => settingsStore.setMode({ kind: "manual", stringIndex }),
+    [settingsStore],
+  );
   const { status, tuning, levelDb, progress, resetProgress, timing, start, pause } = useTuner(mode, {
     measureTiming: debugEnabled,
+    autoAdvance: settings.autoAdvance,
+    onAutoAdvance: handleAutoAdvance,
   });
   const { isPlaying, play, stop } = useReferenceTone();
   useWakeLock(status.kind === "listening");
@@ -205,8 +212,24 @@ export function Tuner() {
     });
   }, [isPlaying, play, stop, targetString]);
 
+  const nextString =
+    progress.nextStringIndex === null ? undefined : STRINGS[progress.nextStringIndex];
+  const allTuned =
+    progress.tuned.length > 0 && progress.tunedCount === progress.tuned.length;
+  const statusMessage = getTunerStatusMessage(status, isPlaying, {
+    nextString:
+      nextString === undefined
+        ? null
+        : {
+            stringNumber: nextString.stringNumber,
+            noteName: formatNoteName(pitchClassOf(nextString.midi), settings.notation),
+          },
+    allTuned,
+  });
   const statusColor =
-    isPlaying || status.kind === "listening"
+    !isPlaying && status.kind === "listening" && nextString === undefined && allTuned
+      ? "font-semibold text-emerald-500"
+      : isPlaying || status.kind === "listening"
       ? "text-emerald-400"
       : status.kind === "error"
         ? "text-red-400"
@@ -235,7 +258,7 @@ export function Tuner() {
             className={`min-w-0 truncate text-sm ${statusColor}`}
             role="status"
           >
-            {getTunerStatusMessage(status, isPlaying)}
+            {statusMessage}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

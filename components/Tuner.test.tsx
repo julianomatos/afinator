@@ -42,6 +42,31 @@ describe("getTunerStatusMessage", () => {
   );
 });
 
+describe("getTunerStatusMessage v1.1 priority (ds.md 5)", () => {
+  const next = { stringNumber: 5, noteName: "Lá" };
+
+  test("announces the next string, then completion, while listening", () => {
+    expect(getTunerStatusMessage({ kind: "listening" }, false, { nextString: next })).toBe(
+      "Próxima: corda 5, Lá",
+    );
+    expect(getTunerStatusMessage({ kind: "listening" }, false, { allTuned: true })).toBe(
+      "✓ Todas as cordas afinadas",
+    );
+    expect(
+      getTunerStatusMessage({ kind: "listening" }, false, { nextString: next, allTuned: true }),
+    ).toBe("Próxima: corda 5, Lá");
+  });
+
+  test("the tone and non-listening states win", () => {
+    const details = { nextString: next, allTuned: true };
+    expect(getTunerStatusMessage({ kind: "listening" }, true, details)).toBe("Tocando referência");
+    expect(getTunerStatusMessage({ kind: "paused", reason: "user" }, false, details)).toBe("Pausado");
+    expect(getTunerStatusMessage({ kind: "requesting" }, false, details)).toBe(
+      "Aguardando permissão do microfone…",
+    );
+  });
+});
+
 describe("Tuner server render", () => {
   test("renders the idle screen without browser APIs during rendering", () => {
     const markup = renderToStaticMarkup(<Tuner />);

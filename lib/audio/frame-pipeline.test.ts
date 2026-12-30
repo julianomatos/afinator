@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  ADVANCE_DELAY_MS,
+  ADVANCE_SETTLE_MS,
   IDLE_TIMEOUT_MS,
   LEVEL_METER_MIN_DB,
   RMS_GATE_OFF,
@@ -318,5 +320,50 @@ describe("TunerFramePipeline progress (T22)", () => {
 
     expect(pipeline.resetProgress().tunedCount).toBe(0);
     expect(pipeline.progress.tunedCount).toBe(0);
+  });
+});
+
+describe("TunerFramePipeline automatic advance (T23)", () => {
+  test("A15: advances, ignores readings while settling, and freezes the inactivity timer", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(0);
+    let mode: TunerMode = E2_LOCKED;
+    let nowMs = FRAME_MS;
+    let advanceTo: number | null = null;
+    const e2 = sineFrame(stringFrequency(0), 48000);
+    for (; advanceTo === null && nowMs < 5000; nowMs += FRAME_MS) {
+      advanceTo = pipeline.process({ samples: e2, sampleRate: 48000, nowMs, mode, detectionSuspended: false, autoAdvance: true }).advanceTo;
+    }
+    const advancedAt = nowMs - FRAME_MS;
+    expect(advanceTo).toBe(1);
+    expect(advancedAt).toBeGreaterThanOrEqual(ADVANCE_DELAY_MS);
+    mode = { kind: "manual", stringIndex: 1 };
+
+    // The old string still rings (and A2 is played too): nothing is accepted.
+    for (; nowMs < advancedAt + ADVANCE_SETTLE_MS; nowMs += FRAME_MS) {
+      const settling = pipeline.process({ samples: sineFrame(stringFrequency(1), 48000), sampleRate: 48000, nowMs, mode, detectionSuspended: false, autoAdvance: true });
+      expect(settling.hasValidReading).toBe(false);
+      expect(settling.levelDb).toBe(LEVEL_METER_MIN_DB);
+      expect(settling.progress.nextStringIndex).toBe(1);
+    }
+
+    // After the window, silence must still take a full IDLE_TIMEOUT_MS to pause.
+    const settleEnd = advancedAt + ADVANCE_SETTLE_MS;
+    const almost = pipeline.process({ samples: SILENCE, sampleRate: 48000, nowMs: settleEnd + IDLE_TIMEOUT_MS - 100, mode, detectionSuspended: false, autoAdvance: true });
+    expect(almost.shouldPause).toBe(false);
+
+    const accepted = pipeline.process({ samples: sineFrame(stringFrequency(1), 48000), sampleRate: 48000, nowMs: settleEnd + IDLE_TIMEOUT_MS - 50, mode, detectionSuspended: false, autoAdvance: true });
+    expect(accepted.hasValidReading).toBe(true);
+    expect(accepted.progress.nextStringIndex).toBeNull();
+  });
+
+  test("without autoAdvance the lock never moves", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(0);
+    for (let nowMs = FRAME_MS; nowMs < 4000; nowMs += FRAME_MS) {
+      const result = pipeline.process({ samples: sineFrame(stringFrequency(0), 48000), sampleRate: 48000, nowMs, mode: E2_LOCKED, detectionSuspended: false });
+      expect(result.advanceTo).toBeNull();
+    }
+    expect(pipeline.progress.tuned[0]).toBe(true);
   });
 });
