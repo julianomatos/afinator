@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
 
+// Required by output: "export": emit the manifest as a static file at build time.
+export const dynamic = "force-static";
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Afinador de Violão",

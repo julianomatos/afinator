@@ -65,7 +65,7 @@ public/
   - **React Strict Mode** (dev) monta/desmonta efeitos duas vezes: todo cleanup (tracks, nós, `AudioContext.close()`, wake lock, listeners) deve ser idempotente, sem criar dois contextos de áudio.
   - Carregar o worklet com URL absoluta a partir de `public/`: `audioContext.audioWorklet.addModule('/worklets/pitch-processor.js')` (respeitar `basePath` se houver).
   - Metadados PWA via API do Next: `metadata` (`applicationName`, `appleWebApp`, ícones) e `export const viewport` (`themeColor: '#09090B'`, `viewportFit: 'cover'`).
-  - O Service Worker fica desativado em `next dev`; testar PWA/offline sempre com build de produção (`next build` + `next start`, ou servindo a pasta `out/`).
+  - O Service Worker fica desativado em `next dev`; testar PWA/offline sempre com build de produção servindo a pasta `out/` (o projeto usa `output: 'export'`, e `next start` não funciona com ele).
   - `getUserMedia` exige contexto seguro: para testar no celular durante o desenvolvimento, usar `next dev --experimental-https`, um túnel HTTPS (ex.: Cloudflare Tunnel) ou um preview deploy. Acesso por `http://IP-da-rede:3000` retorna `insecure-context`.
 ## 5. Convenções de Qualidade
 - Toda constante de DSP (limiar YIN, gate RMS, janela de mediana, alfa do EMA, histerese etc.) vive em `constants.ts` com comentário explicando seu papel físico/acústico e a unidade.

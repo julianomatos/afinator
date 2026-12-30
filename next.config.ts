@@ -23,12 +23,10 @@ const STABLE_PUBLIC_FILES = [
 // refetched on every build; otherwise a cached old page would point at deleted chunks.
 const buildRevision = randomUUID();
 
+// Static export: the app is 100% client-side, so the build is plain files that any
+// HTTPS static host can serve (no server functions, no SSR at request time).
 const nextConfig: NextConfig = {
-  experimental: {
-    agentFeedback: true,
-  },
-  cacheComponents: true,
-  partialPrefetching: true,
+  output: "export",
 };
 
 export default withSerwistInit({
