@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { ActionBar } from "@/components/ActionBar";
+import { DebugTimingPanel } from "@/components/DebugTimingPanel";
 import { StringSelector } from "@/components/StringSelector";
 import { TunerMeter } from "@/components/TunerMeter";
 import { useReferenceTone } from "@/hooks/useReferenceTone";
@@ -81,6 +82,16 @@ function createModeStore(): ModeStore {
   };
 }
 
+/** The debug flag never changes during the page's life, so there is nothing to subscribe to. */
+function subscribeToStaticValue(): () => void {
+  return () => {};
+}
+
+/** Diagnostic panel for criterion A9: open the app with `?debug` in the URL. */
+function readDebugFlag(): boolean {
+  return new URLSearchParams(window.location.search).has("debug");
+}
+
 export function Tuner() {
   const [modeStore] = useState(createModeStore);
   const modeSnapshot = useSyncExternalStore(
@@ -92,7 +103,14 @@ export function Tuner() {
   const [referenceToneError, setReferenceToneError] = useState<string | null>(
     null,
   );
-  const { status, tuning, start, pause } = useTuner(mode);
+  const debugEnabled = useSyncExternalStore(
+    subscribeToStaticValue,
+    readDebugFlag,
+    () => false,
+  );
+  const { status, tuning, timing, start, pause } = useTuner(mode, {
+    measureTiming: debugEnabled,
+  });
   const { isPlaying, play, stop } = useReferenceTone();
   useWakeLock(status.kind === "listening");
 
@@ -243,6 +261,8 @@ export function Tuner() {
         onModeChange={modeStore.setMode}
         onToggleReferenceTone={handleReferenceToneToggle}
       />
+
+      {debugEnabled && <DebugTimingPanel timing={timing} />}
 
       {referenceToneError !== null && (
         <p className="pt-2 text-sm text-red-400" role="alert">

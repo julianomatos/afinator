@@ -53,6 +53,10 @@ export interface TuningFrame {
 export class RmsGate {
   private open = false;
 
+  get isOpen(): boolean {
+    return this.open;
+  }
+
   /** Returns what `update` would return for this level, without changing the gate. */
   peek(frameRms: number): boolean {
     if (!Number.isFinite(frameRms) || frameRms < 0) {
@@ -83,6 +87,11 @@ export class TuningStateMachine {
   private inTune = false;
   private inTuneFrames = 0;
   private accepted = false;
+
+  /** Whether the amplitude gate was open after the last processed frame. */
+  get gateOpen(): boolean {
+    return this.rmsGate.isOpen;
+  }
 
   /** Whether the last processed frame carried a reading accepted by gate and manual lock. */
   get lastFrameAccepted(): boolean {

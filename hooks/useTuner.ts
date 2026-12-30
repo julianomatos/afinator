@@ -2,8 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { AUTO_RESUME_TIMEOUT_MS } from "@/lib/audio/constants";
+import {
+  AUTO_RESUME_TIMEOUT_MS,
+  DEBUG_TIMING_REFRESH_MS,
+} from "@/lib/audio/constants";
 import { TunerFramePipeline } from "@/lib/audio/frame-pipeline";
+import {
+  FrameTimingStats,
+  type FrameTimingSnapshot,
+} from "@/lib/audio/frame-timing";
 import { isWorkletFrame } from "@/lib/audio/messages";
 import { STRINGS } from "@/lib/audio/pitch";
 import type { TunerMode, TuningState } from "@/lib/audio/tuning-state";
@@ -37,6 +44,8 @@ export type TunerStatus =
 export interface UseTunerResult {
   readonly status: TunerStatus;
   readonly tuning: TuningState;
+  /** Per-frame analysis timing; null unless `measureTiming` is on. */
+  readonly timing: FrameTimingSnapshot | null;
   readonly start: (stringIndex?: number) => Promise<void>;
   readonly pause: (
     reason?: "user" | "hidden" | "inactivity" | "interrupted",
@@ -62,10 +71,22 @@ const NO_TUNING_SIGNAL: TuningState = {
   highlightedStringIndex: null,
 };
 
+export interface UseTunerOptions {
+  /** Measures analysis time per frame (criterion A9). Off: no extra work per frame. */
+  readonly measureTiming?: boolean;
+}
+
 /** Connects microphone capture and the worklet to the pure DSP pipeline. */
-export function useTuner(mode: TunerMode): UseTunerResult {
+export function useTuner(
+  mode: TunerMode,
+  { measureTiming = false }: UseTunerOptions = {},
+): UseTunerResult {
   const [status, setStatus] = useState<TunerStatus>({ kind: "idle" });
   const [tuning, setTuning] = useState<TuningState>(NO_TUNING_SIGNAL);
+  const [timing, setTiming] = useState<FrameTimingSnapshot | null>(null);
+  const measureTimingRef = useRef(measureTiming);
+  const timingStatsRef = useRef<FrameTimingStats | null>(null);
+  const timingPublishedAtRef = useRef(Number.NEGATIVE_INFINITY);
   const statusRef = useRef<TunerStatus>({ kind: "idle" });
   const modeRef = useRef(mode);
   const sessionIdRef = useRef(0);
@@ -311,6 +332,24 @@ export function useTuner(mode: TunerMode): UseTunerResult {
             mode: modeRef.current,
             detectionSuspended: isPitchDetectionSuspended(nowMs),
           });
+          if (measureTimingRef.current) {
+            const finishedAtMs = performance.now();
+            timingStatsRef.current ??= new FrameTimingStats();
+            timingStatsRef.current.record({
+              durationMs: finishedAtMs - nowMs,
+              nowMs,
+              sampleRate: event.data.sampleRate,
+              gateOpen: result.gateOpen,
+              accepted: result.hasValidReading,
+            });
+            if (
+              finishedAtMs - timingPublishedAtRef.current >=
+              DEBUG_TIMING_REFRESH_MS
+            ) {
+              timingPublishedAtRef.current = finishedAtMs;
+              setTiming(timingStatsRef.current.snapshot());
+            }
+          }
           // Same reference when unchanged (e.g. silence), so React skips the render.
           setTuning(result.tuning);
           if (result.shouldPause) {
@@ -352,6 +391,10 @@ export function useTuner(mode: TunerMode): UseTunerResult {
   }, [mode]);
 
   useEffect(() => {
+    measureTimingRef.current = measureTiming;
+  }, [measureTiming]);
+
+  useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
         pause("hidden");
@@ -374,7 +417,7 @@ export function useTuner(mode: TunerMode): UseTunerResult {
     };
   }, [pause, releaseAudioResources, start]);
 
-  return { status, tuning, start, pause };
+  return { status, tuning, timing, start, pause };
 }
 
 /** Maps browser media-capture exceptions to the public tuner error states. */

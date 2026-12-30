@@ -47,7 +47,7 @@ Regra: uma tarefa por vez, na ordem. Cada tarefa só termina com `npm run typech
   2. Cada corda solta, ataque forte e fraco, deixando decair: sem salto de oitava, sem perder o sinal cedo demais. Ajustar `YIN_THRESHOLD` (0.15 → 0.20 se E2/A2 falharem) e `SIGNAL_HOLD_MS`.
   3. Ruído leve (TV baixa, conversa): sem troca de nota no modo Manual.
   4. Comparar com um tom de referência conhecido ou outro afinador confiável: `<= 3 cents` (A8).
-  5. Medir latência e tempo de análise por frame (A9). Se `> 5 ms`, mover YIN para Web Worker.
+  5. Medir latência e tempo de análise por frame (A9). Se `> 5 ms`, mover YIN para Web Worker. Abrir o app com `?debug` para ver o painel de diagnóstico.
   6. Registrar valores finais das constantes e o dispositivo usado em "Decisões" no `spec.md`.
   *Pronto quando:* A6, A8 e A9 atendidos.
 ## Fase 5: v1.1, ganhos rápidos

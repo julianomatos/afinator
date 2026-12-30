@@ -81,3 +81,12 @@ export const REFERENCE_TONE_LOW_HARMONICS = Object.freeze([1, 0.6, 0.35, 0.2]);
 
 /** Relative partial amplitudes used for higher guitar-string reference tones. */
 export const REFERENCE_TONE_HIGH_HARMONICS = Object.freeze([1]);
+
+/** Main-thread analysis budget per frame (criterion A9), in milliseconds. */
+export const FRAME_ANALYSIS_BUDGET_MS = 5;
+
+/** Number of recent frames summarized by the debug timing panel (~9 s at 48 kHz). */
+export const FRAME_TIMING_WINDOW = 200;
+
+/** Minimum interval between debug timing panel updates, in milliseconds. */
+export const DEBUG_TIMING_REFRESH_MS = 1000;

@@ -20,6 +20,8 @@ export interface PipelineResult {
   readonly tuning: TuningState;
   readonly hasValidReading: boolean;
   readonly shouldPause: boolean;
+  /** Amplitude gate state after this frame (used by the debug latency measurement). */
+  readonly gateOpen: boolean;
 }
 
 /**
@@ -73,7 +75,12 @@ export class TunerFramePipeline {
         : nextTuning;
     this.lastTuning = tuning;
 
-    return { tuning, hasValidReading, shouldPause: inactivity.shouldPause };
+    return {
+      tuning,
+      hasValidReading,
+      shouldPause: inactivity.shouldPause,
+      gateOpen: this.machine.gateOpen,
+    };
   }
 }
 

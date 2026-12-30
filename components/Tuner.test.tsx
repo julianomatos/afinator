@@ -69,5 +69,6 @@ describe("Tuner server render", () => {
     expect(markup).toContain("Afinador de violão");
     expect(markup).toContain("Toque para afinar");
     expect(markup).not.toContain("Ligar microfone");
+    expect(markup).not.toContain("Diagnóstico");
   });
 });

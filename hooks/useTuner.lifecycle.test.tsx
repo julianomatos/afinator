@@ -14,7 +14,11 @@ import {
   mediaError,
   type FakeEnvironment,
 } from "@/hooks/test-utils/fake-web-audio";
-import { useTuner, type TunerErrorReason } from "@/hooks/useTuner";
+import {
+  useTuner,
+  type TunerErrorReason,
+  type UseTunerOptions,
+} from "@/hooks/useTuner";
 import { AUTO_RESUME_TIMEOUT_MS, IDLE_TIMEOUT_MS } from "@/lib/audio/constants";
 import { STRINGS } from "@/lib/audio/pitch";
 import { generateSineWave } from "@/lib/audio/test-utils/signals";
@@ -30,8 +34,8 @@ function StrictWrapper({ children }: { readonly children: ReactNode }) {
   return <StrictMode>{children}</StrictMode>;
 }
 
-function renderTuner(mode: TunerMode = AUTO) {
-  return renderHook(() => useTuner(mode), { wrapper: StrictWrapper });
+function renderTuner(mode: TunerMode = AUTO, options: UseTunerOptions = {}) {
+  return renderHook(() => useTuner(mode, options), { wrapper: StrictWrapper });
 }
 
 function latestWorklet(): FakeAudioWorkletNode {
@@ -314,5 +318,37 @@ describe("useTuner pause reasons", () => {
     emitFrame(silence);
     expect(result.current.status).toEqual({ kind: "paused", reason: "inactivity" });
     expectNothingLeaked();
+  });
+});
+
+describe("useTuner timing measurement (A9)", () => {
+  test("does not measure unless asked", async () => {
+    const { result } = renderTuner();
+    await act(() => result.current.start());
+
+    emitFrame(new Float32Array(4096));
+
+    expect(result.current.timing).toBeNull();
+  });
+
+  test("publishes frame timing and keeps it across a pause", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    const { result } = renderTuner(AUTO, { measureTiming: true });
+    await act(() => result.current.start());
+
+    emitFrame(new Float32Array(4096));
+    expect(result.current.timing?.frames).toBe(1);
+    expect(result.current.timing?.sampleRate).toBe(48000);
+
+    now.mockReturnValue(1_500);
+    emitFrame(new Float32Array(4096));
+    expect(result.current.timing?.frames).toBe(1);
+
+    now.mockReturnValue(2_000);
+    emitFrame(new Float32Array(4096));
+    expect(result.current.timing?.frames).toBe(3);
+
+    act(() => result.current.pause("user"));
+    expect(result.current.timing?.frames).toBe(3);
   });
 });

@@ -36,6 +36,7 @@ public/
     messages.ts                    # tipos das mensagens worklet <-> main
     inactivity.ts                  # prazo de inatividade (IDLE_TIMEOUT_MS) com nowMs injetado
     frame-pipeline.ts              # frame bruto -> gate -> YIN -> tuning-state -> inatividade (único caminho por frame)
+    frame-timing.ts                # estatísticas de custo por frame e latência (painel ?debug, critério A9)
     test-utils/signals.ts          # geradores sintéticos (senoide, harmônicos, ruído com seed)
     *.test.ts
   hooks/                           # useTuner, useReferenceTone, useWakeLock ("use client")
