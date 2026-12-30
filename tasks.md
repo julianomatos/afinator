@@ -41,7 +41,7 @@ Regra: uma tarefa por vez, na ordem. Cada tarefa só termina com `npm run typech
   *Pronto quando:* em `next build` + `next start`, DevTools → Application mostra manifest válido, SW ativo e o worklet no cache; recarregar com a rede desligada funciona.
 - [ ] **T16 — Deploy HTTPS e teste de instalação.** Avaliar `output: 'export'` e publicar em host com HTTPS (Cloudflare Pages, Netlify, GitHub Pages ou Vercel). Instalar na tela inicial em Android e iOS e abrir em **modo avião**.
   *Pronto quando:* critério A7 do `spec.md` passa nos dois sistemas (anotar qualquer diferença de comportamento de permissão no iOS standalone).
-  _Andamento (2026-12-29): `output: 'export'` adotado e publicado na Vercel; offline e atualização do SW validados localmente em Chrome. Android validado pelo usuário no Galaxy S23 (instalação, modo avião e atualização sem tela branca). Pendente: iOS._
+  _Andamento (2026-12-29): `output: 'export'` adotado e publicado na Vercel; offline e atualização do SW validados localmente em Chrome. Android validado pelo usuário no Galaxy S23 (instalação, modo avião e atualização sem tela branca). Pendente: iOS instalado pela tela inicial (no iPhone 14 o app já funciona no navegador)._
 - [ ] **T17 — Calibração com violão real.** _(Reaberta em 2026-12-29: faltava a evidência do item 6 em "Decisões" do `spec.md`.)_** Checklist:
   1. Silêncio ambiente por 60 s: sem leitura espúria (A6). Se houver, subir `RMS_GATE_ON/OFF`.
   2. Cada corda solta, ataque forte e fraco, deixando decair: sem salto de oitava, sem perder o sinal cedo demais. Ajustar `YIN_THRESHOLD` (0.15 → 0.20 se E2/A2 falharem) e `SIGNAL_HOLD_MS`.
