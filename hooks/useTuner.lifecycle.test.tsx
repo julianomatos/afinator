@@ -250,6 +250,36 @@ describe("useTuner level meter (T21)", () => {
   });
 });
 
+describe("useTuner string progress (T22)", () => {
+  test("marks a string held in tune, keeps it across a pause and clears it on resetProgress", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    const { result } = renderTuner();
+    await act(() => result.current.start());
+    const d3 = STRINGS[2];
+    if (d3 === undefined) {
+      throw new Error("missing D3");
+    }
+    const frame = generateSineWave({
+      frequencyHz: d3.frequency,
+      sampleRate: 48000,
+      length: 4096,
+      amplitude: 0.1,
+    });
+
+    for (let nowMs = 1_043; nowMs <= 2_500; nowMs += 43) {
+      now.mockReturnValue(nowMs);
+      emitFrame(frame);
+    }
+    expect(result.current.progress.tuned).toEqual([false, false, true, false, false, false]);
+
+    act(() => result.current.pause("user"));
+    expect(result.current.progress.tunedCount).toBe(1);
+
+    act(() => result.current.resetProgress());
+    expect(result.current.progress.tunedCount).toBe(0);
+  });
+});
+
 describe("useTuner errors", () => {
   test.each(MEDIA_ERROR_CASES)("maps %s to %s and releases the context", async (name, reason) => {
     env.getUserMedia.mockRejectedValueOnce(mediaError(name));

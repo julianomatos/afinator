@@ -144,13 +144,13 @@ export function TunerMeter({ state, inactive = false, notation = "letters" }: Tu
         )}
       </div>
 
-      <p className="mt-3 tabular-nums text-base text-zinc-400">
+      <p className="mt-3 tabular-nums text-base text-zinc-400 [@media(max-height:719px)]:mt-2">
         {state.frequency === null ? "—" : state.frequency.toFixed(1)} Hz
         <span aria-hidden="true"> · </span>
         {formatCents(state.cents)}
       </p>
 
-      <div aria-hidden="true" className="mt-8">
+      <div aria-hidden="true" className="mt-8 [@media(max-height:719px)]:mt-4">
         <div className="relative h-9">
           <div className="absolute inset-x-0 top-4 h-1 rounded-full bg-zinc-800" />
           {SCALE_MARKS.map((mark) => (
@@ -174,7 +174,7 @@ export function TunerMeter({ state, inactive = false, notation = "letters" }: Tu
         </div>
       </div>
 
-      <p className={`mt-5 flex min-h-7 items-center justify-center gap-2 font-semibold ${presentation.colorClass}`}>
+      <p className={`mt-5 flex min-h-7 items-center justify-center gap-2 font-semibold [@media(max-height:719px)]:mt-3 ${presentation.colorClass}`}>
         {presentation.icon !== "" && (
           <span aria-hidden="true" className="text-lg">
             {presentation.icon}

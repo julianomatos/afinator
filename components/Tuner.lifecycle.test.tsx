@@ -7,6 +7,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { Tuner } from "@/components/Tuner";
 import {
+  FakeAudioWorkletNode,
+  installFakeWebAudio,
+} from "@/hooks/test-utils/fake-web-audio";
+import { STRINGS } from "@/lib/audio/pitch";
+import { generateSineWave } from "@/lib/audio/test-utils/signals";
+import {
   DEFAULT_SETTINGS,
   LEGACY_MODE_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
@@ -199,3 +205,51 @@ describe("Tuner settings sheet and notation (T20)", () => {
     expect(stringButton(3).getAttribute("aria-label")).toBe("Corda 3, Sol3");
   });
 });
+
+describe("Tuner string progress (T22)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  test("a string held in tune gets its ✓, and Recomeçar clears it and focuses string 6", async () => {
+    installFakeWebAudio();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    renderTuner();
+    expect(screen.getByText("0 de 6 afinadas")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Toque para afinar" }));
+    });
+    const worklet = FakeAudioWorkletNode.instances.at(-1);
+    const a2 = STRINGS[1];
+    if (worklet === undefined || a2 === undefined) {
+      throw new Error("tuner did not start");
+    }
+    const samples = generateSineWave({
+      frequencyHz: a2.frequency,
+      sampleRate: 48000,
+      length: 4096,
+      amplitude: 0.1,
+    });
+    for (let nowMs = 1_043; nowMs <= 2_500; nowMs += 43) {
+      now.mockReturnValue(nowMs);
+      act(() => {
+        worklet.port.emit({ type: "frame", samples, sampleRate: 48000 });
+      });
+    }
+
+    expect(screen.getByText("1 de 6 afinadas")).toBeTruthy();
+    expect(stringButton(5).getAttribute("aria-label")).toContain(", afinada");
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Recomeçar" }));
+    });
+
+    expect(screen.getByText("0 de 6 afinadas")).toBeTruthy();
+    expect(stringButton(5).getAttribute("aria-label")).not.toContain("afinada");
+    expect(document.activeElement).toBe(stringButton(6));
+  });
+});
+

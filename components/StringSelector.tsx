@@ -6,6 +6,8 @@ import {
   type TuningState,
   type TuningStatus,
 } from "@/lib/audio/tuning-state";
+import type { Ref } from "react";
+
 import { formatNoteName, formatSpokenNote, pitchClassOf } from "@/lib/note-names";
 import type { Notation } from "@/lib/settings";
 
@@ -15,6 +17,10 @@ interface StringSelectorProps {
   readonly onModeChange: (mode: TunerMode) => void;
   readonly onStringSelect?: (stringIndex: number) => void;
   readonly notation?: Notation;
+  /** One entry per string: marked as tuned (✓). */
+  readonly tuned?: readonly boolean[];
+  /** Ref to the lowest string's button (focus target after "Recomeçar"). */
+  readonly lowestStringRef?: Ref<HTMLButtonElement>;
 }
 
 const HIGHLIGHT_CLASSES: Record<TuningStatus, string> = {
@@ -40,6 +46,8 @@ export function StringSelector({
   onModeChange,
   onStringSelect,
   notation = "letters",
+  tuned = [],
+  lowestStringRef,
 }: StringSelectorProps) {
   return (
     <div
@@ -64,15 +72,15 @@ export function StringSelector({
           : isHighlighted
             ? `border-2 bg-zinc-900 ${stateClass}`
             : "border-zinc-700 bg-zinc-900 text-zinc-200";
-        const stateDescription = isSelected
-          ? ", selecionada"
-          : isHighlighted
-            ? ", corda detectada"
-            : "";
+        const isTuned = tuned[string.stringIndex] === true;
+        const stateDescription =
+          (isSelected ? ", selecionada" : isHighlighted ? ", corda detectada" : "") +
+          (isTuned ? ", afinada" : "");
 
         return (
           <button
             key={string.stringIndex}
+            ref={string.stringIndex === 0 ? lowestStringRef : undefined}
             aria-current={isHighlighted ? "true" : undefined}
             aria-label={`Corda ${string.stringNumber}, ${spokenNote}${stateDescription}`}
             aria-pressed={isSelected}
@@ -91,6 +99,15 @@ export function StringSelector({
               <span className="align-super text-[0.6rem]">{string.octave}</span>
             </span>
             <span className="text-[0.6rem] opacity-70">{string.stringNumber}</span>
+            <span
+              aria-hidden="true"
+              className={`absolute left-0 top-0 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[0.6rem] font-bold leading-none text-[#09090B] transition-opacity duration-150 motion-reduce:transition-none ${
+                isTuned ? "opacity-100" : "opacity-0"
+              }`}
+              data-tuned={isTuned}
+            >
+              ✓
+            </span>
             {isSelected && (
               <svg
                 aria-hidden="true"

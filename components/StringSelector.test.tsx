@@ -61,4 +61,20 @@ describe("StringSelector", () => {
     }
     expect(markup).not.toContain(">E<");
   });
+
+  test("shows a ✓ badge and the ', afinada' suffix on tuned strings", () => {
+    const markup = renderToStaticMarkup(
+      <StringSelector
+        mode={{ kind: "manual", stringIndex: 1 }}
+        onModeChange={() => {}}
+        tuned={[true, true, false, false, false, false]}
+        tuning={NO_SIGNAL}
+      />,
+    );
+
+    expect(markup).toContain('aria-label="Corda 6, E2, afinada"');
+    expect(markup).toContain('aria-label="Corda 5, A2, selecionada, afinada"');
+    expect(markup).toContain('aria-label="Corda 4, D3"');
+    expect(markup.match(/data-tuned="true"/g)).toHaveLength(2);
+  });
 });

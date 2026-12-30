@@ -5,6 +5,7 @@ import {
   type TuningState,
 } from "@/lib/audio/tuning-state";
 import { levelStepFromRms } from "@/lib/audio/level-meter";
+import { TuningProgressTracker, type TuningProgress } from "@/lib/audio/tuning-progress";
 import { detectPitch, rms } from "@/lib/audio/yin";
 
 export interface PipelineFrame {
@@ -28,17 +29,20 @@ export interface PipelineResult {
    * the same number. Suspended frames count as silence (LEVEL_METER_MIN_DB).
    */
   readonly levelDb: number;
+  /** Strings marked as tuned (spec.md RF10); same object until a mark changes. */
+  readonly progress: TuningProgress;
 }
 
 /**
  * Per-frame pipeline from raw worklet samples to UI state:
- * RMS gate -> YIN -> tuning state machine -> inactivity timer.
+ * RMS gate -> YIN -> tuning state machine -> string progress -> inactivity timer.
  * The state machine owns the only RMS gate and the only manual-lock check.
  */
 export class TunerFramePipeline {
   private readonly machine = new TuningStateMachine();
   private inactivity: InactivityState = { lastActivityAtMs: null };
   private lastTuning: TuningState | null = null;
+  private readonly progressTracker = new TuningProgressTracker();
 
   /** Resets all state and starts the inactivity timer at `nowMs`. */
   start(nowMs: number): void {
@@ -46,7 +50,19 @@ export class TunerFramePipeline {
     this.inactivity = { lastActivityAtMs: nowMs };
   }
 
+  /** Progress marks so far; they survive `reset()` (pause) and `start()`. */
+  get progress(): TuningProgress {
+    return this.progressTracker.progress;
+  }
+
+  /** Clears the progress marks ("Recomeçar", context changes of spec.md 10.2). */
+  resetProgress(): TuningProgress {
+    return this.progressTracker.reset();
+  }
+
+  /** Resets detection state; progress marks are kept, only the running count stops. */
   reset(): void {
+    this.progressTracker.interrupt();
     this.machine.reset();
     this.inactivity = { lastActivityAtMs: null };
     this.lastTuning = null;
@@ -80,6 +96,11 @@ export class TunerFramePipeline {
         ? this.lastTuning
         : nextTuning;
     this.lastTuning = tuning;
+    const progress = this.progressTracker.update({
+      tuning,
+      mode: frame.mode,
+      nowMs: frame.nowMs,
+    });
 
     return {
       tuning,
@@ -87,6 +108,7 @@ export class TunerFramePipeline {
       shouldPause: inactivity.shouldPause,
       gateOpen: this.machine.gateOpen,
       levelDb: levelStepFromRms(frameRms),
+      progress,
     };
   }
 }

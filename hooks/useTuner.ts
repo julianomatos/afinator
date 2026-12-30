@@ -8,6 +8,7 @@ import {
   LEVEL_METER_MIN_DB,
 } from "@/lib/audio/constants";
 import { TunerFramePipeline } from "@/lib/audio/frame-pipeline";
+import { TuningProgressTracker, type TuningProgress } from "@/lib/audio/tuning-progress";
 import {
   FrameTimingStats,
   type FrameTimingSnapshot,
@@ -47,6 +48,10 @@ export interface UseTunerResult {
   readonly tuning: TuningState;
   /** Quantized input level in dBFS (spec.md RF13); LEVEL_METER_MIN_DB when not listening. */
   readonly levelDb: number;
+  /** Strings marked as tuned in this page session (spec.md RF10); survives pauses. */
+  readonly progress: TuningProgress;
+  /** Clears every mark ("Recomeçar"). */
+  readonly resetProgress: () => void;
   /** Per-frame analysis timing; null unless `measureTiming` is on. */
   readonly timing: FrameTimingSnapshot | null;
   readonly start: (stringIndex?: number) => Promise<void>;
@@ -63,6 +68,8 @@ const MICROPHONE_CONSTRAINTS: MediaStreamConstraints = {
     channelCount: 1,
   },
 };
+
+const NO_PROGRESS: TuningProgress = new TuningProgressTracker().progress;
 
 const NO_TUNING_SIGNAL: TuningState = {
   status: "no-signal",
@@ -87,6 +94,7 @@ export function useTuner(
   const [status, setStatus] = useState<TunerStatus>({ kind: "idle" });
   const [tuning, setTuning] = useState<TuningState>(NO_TUNING_SIGNAL);
   const [levelDb, setLevelDb] = useState(LEVEL_METER_MIN_DB);
+  const [progress, setProgress] = useState<TuningProgress>(NO_PROGRESS);
   const [timing, setTiming] = useState<FrameTimingSnapshot | null>(null);
   const measureTimingRef = useRef(measureTiming);
   const timingStatsRef = useRef<FrameTimingStats | null>(null);
@@ -359,6 +367,7 @@ export function useTuner(
           setTuning(result.tuning);
           // A number: an unchanged step is skipped by React like the same reference.
           setLevelDb(result.levelDb);
+          setProgress(result.progress);
           if (result.shouldPause) {
             pause("inactivity");
           }
@@ -424,7 +433,14 @@ export function useTuner(
     };
   }, [pause, releaseAudioResources, start]);
 
-  return { status, tuning, levelDb, timing, start, pause };
+  const resetProgress = useCallback(() => {
+    const pipeline = pipelineRef.current;
+    if (pipeline !== null) {
+      setProgress(pipeline.resetProgress());
+    }
+  }, []);
+
+  return { status, tuning, levelDb, progress, resetProgress, timing, start, pause };
 }
 
 /** Maps browser media-capture exceptions to the public tuner error states. */

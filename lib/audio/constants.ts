@@ -105,3 +105,10 @@ export const LEVEL_METER_MIN_DB = -60;
 
 /** Resolution of the microphone level bar, in dB; only the step reaches UI state. */
 export const LEVEL_METER_STEP_DB = 5;
+
+/**
+ * Continuous time in "in-tune" on a string to mark it as tuned, and in
+ * "out-of-tune" to unmark it, in milliseconds. Longer than a pick attack,
+ * which starts sharp, so the attack does not remove the mark.
+ */
+export const TUNED_CONFIRM_MS = 500;

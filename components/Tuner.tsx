@@ -11,6 +11,7 @@ import {
 import { ActionBar } from "@/components/ActionBar";
 import { DebugTimingPanel } from "@/components/DebugTimingPanel";
 import { LevelMeter } from "@/components/LevelMeter";
+import { ProgressRow } from "@/components/ProgressRow";
 import { SettingsSheet } from "@/components/SettingsSheet";
 import { StringSelector } from "@/components/StringSelector";
 import { TunerMeter } from "@/components/TunerMeter";
@@ -114,6 +115,7 @@ export function Tuner() {
   const mode = settings.lastMode;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsOpenerRef = useRef<HTMLButtonElement>(null);
+  const lowestStringRef = useRef<HTMLButtonElement>(null);
   const [referenceToneError, setReferenceToneError] = useState<string | null>(
     null,
   );
@@ -122,7 +124,7 @@ export function Tuner() {
     readDebugFlag,
     () => false,
   );
-  const { status, tuning, levelDb, timing, start, pause } = useTuner(mode, {
+  const { status, tuning, levelDb, progress, resetProgress, timing, start, pause } = useTuner(mode, {
     measureTiming: debugEnabled,
   });
   const { isPlaying, play, stop } = useReferenceTone();
@@ -223,7 +225,7 @@ export function Tuner() {
           : null;
 
   return (
-    <main className="flex min-h-dvh flex-col bg-[#09090B] px-4 py-4 text-zinc-50">
+    <main className="flex min-h-dvh flex-col bg-[#09090B] px-4 py-4 text-zinc-50 [@media(max-height:719px)]:py-3">
       <header className="flex min-h-12 items-center justify-between gap-3">
         <h1 className="sr-only">Afinador de violão</h1>
         <div className="flex min-w-0 items-center gap-2">
@@ -273,7 +275,7 @@ export function Tuner() {
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col justify-center gap-7 py-5">
+      <div className="flex flex-1 flex-col justify-center gap-7 py-5 [@media(max-height:719px)]:gap-3 [@media(max-height:719px)]:py-2">
         <TunerMeter
           inactive={status.kind === "idle"}
           notation={settings.notation}
@@ -293,13 +295,24 @@ export function Tuner() {
             {startActionLabel}
           </button>
         )}
-        <StringSelector
-          mode={mode}
-          notation={settings.notation}
-          onModeChange={settingsStore.setMode}
-          onStringSelect={handleStringSelect}
-          tuning={tuning}
-        />
+        <div>
+          <StringSelector
+            mode={mode}
+            notation={settings.notation}
+            onModeChange={settingsStore.setMode}
+            lowestStringRef={lowestStringRef}
+            onStringSelect={handleStringSelect}
+            tuned={progress.tuned}
+            tuning={tuning}
+          />
+          <ProgressRow
+            onRestart={() => {
+              resetProgress();
+              lowestStringRef.current?.focus();
+            }}
+            progress={progress}
+          />
+        </div>
       </div>
 
       <ActionBar

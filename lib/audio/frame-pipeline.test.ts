@@ -290,3 +290,33 @@ describe("RmsGate.peek", () => {
     expect(gate.update(between)).toBe(true);
   });
 });
+
+describe("TunerFramePipeline progress (T22)", () => {
+  function playString(pipeline: TunerFramePipeline, stringIndex: number, fromMs: number, durationMs: number) {
+    let result = null;
+    for (let nowMs = fromMs; nowMs <= fromMs + durationMs; nowMs += FRAME_MS) {
+      result = pipeline.process({
+        samples: sineFrame(stringFrequency(stringIndex), 48000),
+        sampleRate: 48000,
+        nowMs,
+        mode: AUTO,
+        detectionSuspended: false,
+      });
+    }
+    return result;
+  }
+
+  test("marks a string held in tune from raw samples, keeps it across a pause, clears on resetProgress", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(0);
+    const result = playString(pipeline, 2, FRAME_MS, 1500);
+    expect(result?.progress.tuned).toEqual([false, false, true, false, false, false]);
+
+    pipeline.reset();
+    pipeline.start(5000);
+    expect(pipeline.progress.tuned[2]).toBe(true);
+
+    expect(pipeline.resetProgress().tunedCount).toBe(0);
+    expect(pipeline.progress.tunedCount).toBe(0);
+  });
+});

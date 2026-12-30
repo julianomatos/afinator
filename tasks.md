@@ -66,6 +66,7 @@ Aprovada em 2026-12-29. Detalhes em `spec.md`, seção 10. Começa após a T17.
   _Concluída (2026-12-29): A17 em `lib/audio/level-meter.test.ts` e `frame-pipeline.test.ts`; ausência de re-render em silêncio em `hooks/useTuner.lifecycle.test.tsx`._
 - [ ] **T22 — Progresso das cordas.** `lib/audio/tuning-progress.ts` puro (`nowMs` injetado): marcar com `TUNED_CONFIRM_MS` em `in-tune`, desmarcar com `TUNED_CONFIRM_MS` em `out-of-tune`, regras de Auto e Manual, reset pelas trocas de contexto. UI: ✓ no seletor, "N de M afinadas", "Recomeçar".
   *Pronto quando:* A14 passa; no celular, afinar as 6 cordas mostra os 6 ✓ e "Recomeçar" limpa.
+  _Andamento (2026-12-29): A14 em `lib/audio/tuning-progress.test.ts`; fluxo ✓ → "Recomeçar" coberto em jsdom (`components/Tuner.lifecycle.test.tsx`). Falta a validação no celular com violão (6 ✓ e "Recomeçar"); sem essa evidência em "Decisões", a tarefa fica aberta._
 - [ ] **T23 — Avanço automático no Manual.** No módulo de progresso: avanço após `ADVANCE_DELAY_MS` para a próxima corda sem ✓, janela `ADVANCE_SETTLE_MS` com leituras ignoradas e sem contar inatividade, "Todas as cordas afinadas", anúncio "Próxima: corda N" no status; opção `autoAdvance` no painel.
   *Pronto quando:* A15 passa; A23 (afinar as 6 cordas sem tocar na tela) validado no celular com violão.
 - [ ] **T24 — Vibração ao afinar.** `useHaptics` ("use client"): um pulso por corda marcada, suspensão da detecção durante pulso + cauda, feature detection com opção desabilitada e texto "Não disponível neste aparelho" quando não houver suporte.
