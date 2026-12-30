@@ -3,12 +3,14 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 
 import { ActionBar } from "@/components/ActionBar";
 import { DebugTimingPanel } from "@/components/DebugTimingPanel";
+import { SettingsSheet } from "@/components/SettingsSheet";
 import { StringSelector } from "@/components/StringSelector";
 import { TunerMeter } from "@/components/TunerMeter";
 import { useReferenceTone } from "@/hooks/useReferenceTone";
@@ -26,6 +28,9 @@ import {
 import { getTunerStatusMessage } from "@/components/tuner-utils";
 import { getStringSelectionMode } from "@/components/StringSelector";
 
+/** Fields the settings sheet can change in this build. */
+type SettingsPatch = Partial<Pick<Settings, "notation">>;
+
 interface SettingsSnapshot {
   readonly settings: Settings;
   /** False until storage has been read in an effect (never during rendering). */
@@ -37,6 +42,7 @@ interface SettingsStore {
   readonly getServerSnapshot: () => SettingsSnapshot;
   readonly subscribe: (listener: () => void) => () => void;
   readonly setMode: (mode: TunerMode) => void;
+  readonly update: (patch: SettingsPatch) => void;
   readonly hydrate: (settings: Settings) => void;
 }
 
@@ -68,6 +74,14 @@ function createSettingsStore(): SettingsStore {
       snapshot = { ...snapshot, settings: { ...snapshot.settings, lastMode: mode } };
       notify();
     },
+    update: (patch) => {
+      const settings = { ...snapshot.settings, ...patch };
+      if (settings.notation === snapshot.settings.notation) {
+        return;
+      }
+      snapshot = { ...snapshot, settings };
+      notify();
+    },
     hydrate: (settings) => {
       // Strict Mode runs the read effect twice: the second read keeps the snapshot.
       if (snapshot.loaded) {
@@ -97,6 +111,8 @@ export function Tuner() {
     settingsStore.getServerSnapshot,
   );
   const mode = settings.lastMode;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsOpenerRef = useRef<HTMLButtonElement>(null);
   const [referenceToneError, setReferenceToneError] = useState<string | null>(
     null,
   );
@@ -209,23 +225,56 @@ export function Tuner() {
     <main className="flex min-h-dvh flex-col bg-[#09090B] px-4 py-4 text-zinc-50">
       <header className="flex min-h-12 items-center justify-between gap-3">
         <h1 className="sr-only">Afinador de violão</h1>
-        <p aria-live="polite" className={`text-sm ${statusColor}`} role="status">
+        <p
+          aria-live="polite"
+          className={`min-w-0 truncate text-sm ${statusColor}`}
+          role="status"
+        >
           {getTunerStatusMessage(status, isPlaying)}
         </p>
-        {status.kind === "listening" && (
+        <div className="flex shrink-0 items-center gap-2">
           <button
-            aria-label="Pausar microfone"
-            className="flex h-12 w-12 shrink-0 touch-manipulation items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-lg text-zinc-100 transition-colors hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 motion-reduce:transition-none"
-            onClick={() => pause("user")}
+            ref={settingsOpenerRef}
+            aria-expanded={settingsOpen}
+            aria-haspopup="dialog"
+            aria-label="Ajustes"
+            className="flex h-12 w-12 shrink-0 touch-manipulation items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-50 transition-colors hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 motion-reduce:transition-none"
+            onClick={() => setSettingsOpen(true)}
             type="button"
           >
-            <span aria-hidden="true">Ⅱ</span>
+            <svg
+              aria-hidden="true"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="1.75"
+              viewBox="0 0 24 24"
+            >
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
           </button>
-        )}
+          {status.kind === "listening" && (
+            <button
+              aria-label="Pausar microfone"
+              className="flex h-12 w-12 shrink-0 touch-manipulation items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-lg text-zinc-100 transition-colors hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 motion-reduce:transition-none"
+              onClick={() => pause("user")}
+              type="button"
+            >
+              <span aria-hidden="true">Ⅱ</span>
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="flex flex-1 flex-col justify-center gap-7 py-5">
-        <TunerMeter inactive={status.kind === "idle"} state={tuning} />
+        <TunerMeter
+          inactive={status.kind === "idle"}
+          notation={settings.notation}
+          state={tuning}
+        />
         {startActionLabel !== null && (
           <button
             className="mx-auto min-h-16 w-full max-w-sm touch-manipulation select-none rounded-2xl bg-emerald-500 px-5 text-lg font-bold text-zinc-950 shadow-lg shadow-emerald-950/30 transition-colors hover:bg-emerald-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
@@ -242,6 +291,7 @@ export function Tuner() {
         )}
         <StringSelector
           mode={mode}
+          notation={settings.notation}
           onModeChange={settingsStore.setMode}
           onStringSelect={handleStringSelect}
           tuning={tuning}
@@ -257,6 +307,16 @@ export function Tuner() {
       />
 
       {debugEnabled && <DebugTimingPanel timing={timing} />}
+
+      <SettingsSheet
+        onChange={settingsStore.update}
+        onClose={() => {
+          setSettingsOpen(false);
+          settingsOpenerRef.current?.focus();
+        }}
+        open={settingsOpen}
+        settings={settings}
+      />
 
       {referenceToneError !== null && (
         <p className="pt-2 text-sm text-red-400" role="alert">

@@ -32,6 +32,17 @@ function stringButton(stringNumber: number): HTMLElement {
 
 beforeEach(() => {
   window.localStorage.clear();
+  // jsdom has no modal dialog support: emulate open/close and the close event.
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    if (!this.hasAttribute("open")) {
+      return;
+    }
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
 });
 
 afterEach(() => {
@@ -122,5 +133,69 @@ describe("Tuner settings persistence (T19)", () => {
     container.remove();
     getItem.mockRestore();
     consoleError.mockRestore();
+  });
+});
+
+describe("Tuner settings sheet and notation (T20)", () => {
+  function openSettings(): HTMLElement {
+    const opener = screen.getByRole("button", { name: "Ajustes" });
+    act(() => {
+      fireEvent.click(opener);
+    });
+    return opener;
+  }
+
+  test("opens from the header, switches to Dó-Ré-Mi and persists it", () => {
+    renderTuner();
+    const opener = openSettings();
+
+    expect(opener.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement?.textContent).toBe("Ajustes");
+    act(() => {
+      fireEvent.click(screen.getByRole("radio", { name: "Dó-Ré-Mi" }));
+    });
+
+    expect(stringButton(5).getAttribute("aria-label")).toBe("Corda 5, Lá2");
+    expect(screen.getByRole("radio", { name: "Dó-Ré-Mi" })).toHaveProperty("checked", true);
+    expect(storedSettings()).toEqual({ ...DEFAULT_SETTINGS, notation: "solfege" });
+  });
+
+  test("closing returns focus to the Ajustes button", () => {
+    renderTuner();
+    const opener = openSettings();
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Fechar ajustes" }));
+    });
+
+    expect(opener.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(opener);
+  });
+
+  test("a click on the backdrop closes the sheet", () => {
+    renderTuner();
+    const opener = openSettings();
+    const dialog = document.querySelector("dialog");
+    expect(dialog?.hasAttribute("open")).toBe(true);
+
+    act(() => {
+      if (dialog !== null) {
+        fireEvent.click(dialog);
+      }
+    });
+
+    expect(dialog?.hasAttribute("open")).toBe(false);
+    expect(opener.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  test("restores the stored notation on reload", () => {
+    window.localStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      serializeSettings({ ...DEFAULT_SETTINGS, notation: "solfege" }),
+    );
+
+    renderTuner();
+
+    expect(stringButton(3).getAttribute("aria-label")).toBe("Corda 3, Sol3");
   });
 });

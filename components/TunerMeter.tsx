@@ -1,8 +1,11 @@
 import type { TuningState, TuningStatus } from "@/lib/audio/tuning-state";
+import { formatNoteName, formatSpokenNoteName, pitchClassOf } from "@/lib/note-names";
+import type { Notation } from "@/lib/settings";
 
 interface TunerMeterProps {
   readonly state: TuningState;
   readonly inactive?: boolean;
+  readonly notation?: Notation;
 }
 
 interface StatusPresentation {
@@ -93,8 +96,9 @@ function formatCents(cents: number | null): string {
   return `${sign}${Math.round(Math.abs(cents))} ¢`;
 }
 
-export function TunerMeter({ state, inactive = false }: TunerMeterProps) {
+export function TunerMeter({ state, inactive = false, notation = "letters" }: TunerMeterProps) {
   const presentation = getStatusPresentation(state);
+  const pitchClass = state.note === null ? null : pitchClassOf(state.note.midi);
   const cents = state.cents;
   const clampedCents = cents === null ? 0 : Math.min(50, Math.max(-50, cents));
   const pointerPosition = `${clampedCents + 50}%`;
@@ -115,13 +119,13 @@ export function TunerMeter({ state, inactive = false }: TunerMeterProps) {
     >
       <div
         aria-label={
-          state.note === null
+          state.note === null || pitchClass === null
             ? "Sem nota detectada"
-            : `Nota ${state.note.name}, oitava ${state.note.octave}`
+            : `Nota ${formatSpokenNoteName(pitchClass, notation)}, oitava ${state.note.octave}`
         }
-        className={`flex min-h-28 items-baseline justify-center gap-1 leading-none ${inactive ? "text-zinc-600" : presentation.colorClass}`}
+        className={`flex min-h-28 items-baseline justify-center gap-1 whitespace-nowrap leading-none ${inactive ? "text-zinc-600" : presentation.colorClass}`}
       >
-        {state.note === null ? (
+        {state.note === null || pitchClass === null ? (
           <span
             aria-hidden="true"
             className="text-[clamp(6rem,28vw,11rem)] font-bold tracking-tight"
@@ -131,7 +135,7 @@ export function TunerMeter({ state, inactive = false }: TunerMeterProps) {
         ) : (
           <>
             <span className="text-[clamp(6rem,28vw,11rem)] font-bold tracking-tight">
-              {state.note.name}
+              {formatNoteName(pitchClass, notation)}
             </span>
             <span className="pb-2 text-3xl font-semibold">
               {state.note.octave}

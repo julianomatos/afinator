@@ -6,22 +6,16 @@ import {
   type TuningState,
   type TuningStatus,
 } from "@/lib/audio/tuning-state";
+import { formatNoteName, formatSpokenNote, pitchClassOf } from "@/lib/note-names";
+import type { Notation } from "@/lib/settings";
 
 interface StringSelectorProps {
   readonly mode: TunerMode;
   readonly tuning: TuningState;
   readonly onModeChange: (mode: TunerMode) => void;
   readonly onStringSelect?: (stringIndex: number) => void;
+  readonly notation?: Notation;
 }
-
-const PORTUGUESE_STRING_NAMES: readonly string[] = [
-  "Mi grave",
-  "Lá",
-  "Ré",
-  "Sol",
-  "Si",
-  "Mi agudo",
-];
 
 const HIGHLIGHT_CLASSES: Record<TuningStatus, string> = {
   "no-signal": "border-zinc-700 text-zinc-200",
@@ -45,6 +39,7 @@ export function StringSelector({
   tuning,
   onModeChange,
   onStringSelect,
+  notation = "letters",
 }: StringSelectorProps) {
   return (
     <div
@@ -58,8 +53,9 @@ export function StringSelector({
         const isHighlighted =
           mode.kind === "auto" &&
           tuning.highlightedStringIndex === string.stringIndex;
-        const stringDescription =
-          PORTUGUESE_STRING_NAMES[string.stringIndex] ?? string.name;
+        const pitchClass = pitchClassOf(string.midi);
+        const noteName = formatNoteName(pitchClass, notation);
+        const spokenNote = formatSpokenNote(pitchClass, string.octave, notation);
         const stateClass = isHighlighted
           ? HIGHLIGHT_CLASSES[tuning.status]
           : "";
@@ -78,7 +74,7 @@ export function StringSelector({
           <button
             key={string.stringIndex}
             aria-current={isHighlighted ? "true" : undefined}
-            aria-label={`Corda ${string.stringNumber}, ${stringDescription}, ${string.name}${string.octave}${stateDescription}`}
+            aria-label={`Corda ${string.stringNumber}, ${spokenNote}${stateDescription}`}
             aria-pressed={isSelected}
             className={`relative flex h-12 min-w-0 touch-manipulation select-none flex-col items-center justify-center rounded-full border text-xs font-semibold leading-tight transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 motion-reduce:transition-none ${buttonClass}`}
             onClick={() => {
@@ -90,8 +86,8 @@ export function StringSelector({
             }}
             type="button"
           >
-            <span className="text-sm">
-              {string.name}
+            <span className="whitespace-nowrap text-sm">
+              {noteName}
               <span className="align-super text-[0.6rem]">{string.octave}</span>
             </span>
             <span className="text-[0.6rem] opacity-70">{string.stringNumber}</span>

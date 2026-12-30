@@ -27,8 +27,8 @@ describe("StringSelector", () => {
       />,
     );
 
-    expect(markup).toContain('aria-label="Corda 6, Mi grave, E2"');
-    expect(markup).toContain('aria-label="Corda 4, Ré, D3, corda detectada"');
+    expect(markup).toContain('aria-label="Corda 6, E2"');
+    expect(markup).toContain('aria-label="Corda 4, D3, corda detectada"');
     expect(markup).toContain("grid-cols-6");
     expect(markup.match(/aria-pressed="false"/g)).toHaveLength(6);
   });
@@ -41,5 +41,24 @@ describe("StringSelector", () => {
     expect(manualMode).toEqual({ kind: "manual", stringIndex: 3 });
     expect(autoMode).toEqual({ kind: "auto" });
     expect(otherStringMode).toEqual({ kind: "manual", stringIndex: 4 });
+  });
+
+  test("follows the chosen notation in the labels and the visible names", () => {
+    const markup = renderToStaticMarkup(
+      <StringSelector
+        mode={{ kind: "manual", stringIndex: 0 }}
+        notation="solfege"
+        onModeChange={() => {}}
+        tuning={NO_SIGNAL}
+      />,
+    );
+
+    expect(markup).toContain('aria-label="Corda 6, Mi2, selecionada"');
+    expect(markup).toContain('aria-label="Corda 5, Lá2"');
+    expect(markup).toContain('aria-label="Corda 2, Si3"');
+    for (const name of ["Mi", "Lá", "Ré", "Sol", "Si"]) {
+      expect(markup).toContain(`>${name}<`);
+    }
+    expect(markup).not.toContain(">E<");
   });
 });

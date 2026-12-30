@@ -58,8 +58,9 @@ Aprovada em 2026-12-29. Detalhes em `spec.md`, seção 10. Começa após a T17.
 - [x] **T19 — Ajustes persistidos.** Tipo `Settings`, padrões, type guard campo a campo e (de)serialização em módulo puro; migração de `afinador:last-mode`; leitura em `useEffect` com try/catch, gravação a cada mudança; `Tuner` passa a usar os ajustes em vez do armazenamento só do modo.
   *Pronto quando:* A13 passa; sem erro de hidratação; recarregar a página mantém os ajustes.
   _Concluída (2026-12-29): A13 em `lib/settings.test.ts`; hidratação sem divergência e recarga cobertas em `components/Tuner.lifecycle.test.tsx` (jsdom, Strict Mode)._
-- [ ] **T20 — Notação Dó-Ré-Mi.** `formatNoteName(pitchClass, notation)` puro; aplicar na nota grande, no seletor, nas mensagens e nos `aria-label`; opção no painel de ajustes.
+- [x] **T20 — Notação Dó-Ré-Mi.** `formatNoteName(pitchClass, notation)` puro; aplicar na nota grande, no seletor, nas mensagens e nos `aria-label`; opção no painel de ajustes.
   *Pronto quando:* A16 passa; "Sol♯" + oitava cabe em 360 px sem quebrar linha, nos dois sistemas.
+  _Concluída (2026-12-29): A16 em `lib/note-names.test.ts`; medição a 360 px registrada em "Decisões" do `spec.md`._
 - [ ] **T21 — Nível do microfone.** Pipeline emite o degrau de nível quantizado (dBFS); componente da barra com a marca do gate; visível só em `listening`; `aria-hidden`.
   *Pronto quando:* A17 passa; em silêncio estável não há re-render por frame (mesma referência de estado).
 - [ ] **T22 — Progresso das cordas.** `lib/audio/tuning-progress.ts` puro (`nowMs` injetado): marcar com `TUNED_CONFIRM_MS` em `in-tune`, desmarcar com `TUNED_CONFIRM_MS` em `out-of-tune`, regras de Auto e Manual, reset pelas trocas de contexto. UI: ✓ no seletor, "N de M afinadas", "Recomeçar".

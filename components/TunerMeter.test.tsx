@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 
 import { TunerMeter } from "@/components/TunerMeter";
+import type { PitchNote } from "@/lib/audio/pitch";
 import type { TuningState } from "@/lib/audio/tuning-state";
 
 const BASE_STATE: TuningState = {
@@ -80,5 +81,20 @@ describe("TunerMeter", () => {
     expect(markup).toContain("Afinado");
     expect(markup).toContain("motion-reduce:transition-none");
     expect(markup).toContain("✓");
+  });
+
+  test("shows the note in the chosen notation, with sharps as ♯", () => {
+    const sharp: PitchNote = { name: "G#", octave: 3, midi: 56, cents: 0 };
+    const letters = renderMeter({ note: sharp });
+    const solfege = renderToStaticMarkup(
+      <TunerMeter notation="solfege" state={{ ...BASE_STATE, note: sharp }} />,
+    );
+
+    expect(letters).toContain(">G♯<");
+    expect(letters).toContain('aria-label="Nota G sustenido, oitava 3"');
+    expect(solfege).toContain(">Sol♯<");
+    expect(solfege).toContain('aria-label="Nota Sol sustenido, oitava 3"');
+    expect(solfege).toContain("whitespace-nowrap");
+    expect(letters).not.toContain("#");
   });
 });
