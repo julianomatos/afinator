@@ -52,8 +52,9 @@ Regra: uma tarefa por vez, na ordem. Cada tarefa só termina com `npm run typech
   *Pronto quando:* A6, A8 e A9 atendidos.
 ## Fase 5: v1.1, ganhos rápidos
 Aprovada em 2026-12-29. Detalhes em `spec.md`, seção 10. Começa após a T17.
-- [ ] **T18 — `ds.md` da v1.1.** Especificar no `ds.md`: painel de ajustes (bottom sheet de um nível) e o botão que o abre, linha de resumo dos ajustes fora do padrão, ✓ por corda + "N de M afinadas" + "Recomeçar", barra de nível do microfone, mensagens novas de status ("Todas as cordas afinadas", "Próxima: corda N, <nota>"), notação Dó-Ré-Mi na nota grande e no seletor (letras continua o padrão), seletor com 6 ou 4 cordas.
+- [x] **T18 — `ds.md` da v1.1.** Especificar no `ds.md`: painel de ajustes (bottom sheet de um nível) e o botão que o abre, linha de resumo dos ajustes fora do padrão, ✓ por corda + "N de M afinadas" + "Recomeçar", barra de nível do microfone, mensagens novas de status ("Todas as cordas afinadas", "Próxima: corda N, <nota>"), notação Dó-Ré-Mi na nota grande e no seletor (letras continua o padrão), seletor com 6 ou 4 cordas.
   *Pronto quando:* `ds.md` atualizado e aprovado pelo usuário.
+  _Concluída (2026-12-29): `ds.md` aprovado pelo usuário, incluindo as decisões registradas em "Decisões" do `spec.md`._
 - [ ] **T19 — Ajustes persistidos.** Tipo `Settings`, padrões, type guard campo a campo e (de)serialização em módulo puro; migração de `afinador:last-mode`; leitura em `useEffect` com try/catch, gravação a cada mudança; `Tuner` passa a usar os ajustes em vez do armazenamento só do modo.
   *Pronto quando:* A13 passa; sem erro de hidratação; recarregar a página mantém os ajustes.
 - [ ] **T20 — Notação Dó-Ré-Mi.** `formatNoteName(pitchClass, notation)` puro; aplicar na nota grande, no seletor, nas mensagens e nos `aria-label`; opção no painel de ajustes.
