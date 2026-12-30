@@ -65,6 +65,17 @@ export function suspendPitchDetectionUntil(untilMs: number): void {
   pitchDetectionSuspendedUntilMs = untilMs;
 }
 
+/**
+ * Extends the suspension to at least `untilMs`, never shortening one already
+ * running (e.g. a vibration pulse while the reference tone plays).
+ */
+export function extendPitchDetectionSuspension(untilMs: number): void {
+  if (!Number.isFinite(untilMs)) {
+    throw new RangeError("untilMs must be a finite number");
+  }
+  pitchDetectionSuspendedUntilMs = Math.max(pitchDetectionSuspendedUntilMs, untilMs);
+}
+
 export function isPitchDetectionSuspended(nowMs: number): boolean {
   return nowMs < pitchDetectionSuspendedUntilMs;
 }

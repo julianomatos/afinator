@@ -70,6 +70,20 @@ function createProgress(
   });
 }
 
+/** Strings that are tuned in `next` but were not in `previous` (one pulse each, RF14). */
+export function newlyTunedStrings(
+  previous: readonly boolean[],
+  next: readonly boolean[],
+): number[] {
+  const marked: number[] = [];
+  next.forEach((isTuned, stringIndex) => {
+    if (isTuned && previous[stringIndex] !== true) {
+      marked.push(stringIndex);
+    }
+  });
+  return marked;
+}
+
 /** Next string without ✓ after `fromStringIndex`, wrapping around; null if all are tuned. */
 export function findNextUntunedString(
   tuned: readonly boolean[],

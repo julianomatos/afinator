@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 
 import {
+  extendPitchDetectionSuspension,
   isPitchDetectionSuspended,
   SharedAudioContextManager,
   suspendPitchDetectionUntil,
@@ -62,3 +63,18 @@ describe("pitch-detection suspension", () => {
     expect(isPitchDetectionSuspended(1300)).toBe(false);
   });
 });
+
+describe("extendPitchDetectionSuspension", () => {
+  test("extends but never shortens a running suspension", () => {
+    suspendPitchDetectionUntil(5000);
+    extendPitchDetectionSuspension(1140);
+    expect(isPitchDetectionSuspended(4999)).toBe(true);
+
+    suspendPitchDetectionUntil(0);
+    extendPitchDetectionSuspension(1140);
+    expect(isPitchDetectionSuspended(1139)).toBe(true);
+    expect(isPitchDetectionSuspended(1140)).toBe(false);
+    suspendPitchDetectionUntil(0);
+  });
+});
+

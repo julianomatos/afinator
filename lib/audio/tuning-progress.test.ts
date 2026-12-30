@@ -2,7 +2,11 @@ import { describe, expect, test } from "vitest";
 
 import { ADVANCE_DELAY_MS, ADVANCE_SETTLE_MS, TUNED_CONFIRM_MS } from "@/lib/audio/constants";
 import { noteFromFreq, STRINGS } from "@/lib/audio/pitch";
-import { findNextUntunedString, TuningProgressTracker } from "@/lib/audio/tuning-progress";
+import {
+  findNextUntunedString,
+  newlyTunedStrings,
+  TuningProgressTracker,
+} from "@/lib/audio/tuning-progress";
 import type { TunerMode, TuningState, TuningStatus } from "@/lib/audio/tuning-state";
 
 const FRAME_MS = 43;
@@ -322,5 +326,13 @@ describe("A15 — automatic advance", () => {
     expect(tracker.isSettling(advancedAt + 1)).toBe(false);
     expect(tracker.progress.nextStringIndex).toBeNull();
     expect(tracker.progress.tuned[0]).toBe(true);
+  });
+});
+
+describe("newlyTunedStrings (RF14: one pulse per mark)", () => {
+  test("lists only strings that just got their ✓", () => {
+    expect(newlyTunedStrings([false, true, false], [true, true, false])).toEqual([0]);
+    expect(newlyTunedStrings([true, true, false], [true, true, false])).toEqual([]);
+    expect(newlyTunedStrings([true, false, false], [false, false, false])).toEqual([]);
   });
 });

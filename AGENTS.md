@@ -43,7 +43,7 @@ public/
     *.test.ts
   lib/settings.ts                  # ajustes persistidos (spec 10.2): tipo, padrões, type guard, migração; storage injetado
   lib/note-names.ts                # formatNoteName (letras / Dó-Ré-Mi) e nomes falados para aria-label
-  hooks/                           # useTuner, useReferenceTone, useWakeLock ("use client")
+  hooks/                           # useTuner, useReferenceTone, useWakeLock, useHaptics ("use client")
     test-utils/fake-web-audio.ts   # fakes de AudioContext, worklet e getUserMedia para testes jsdom
     audio-context.ts               # AudioContext único compartilhado por leases + suspensão da detecção
   components/                      # Tuner, TunerMeter, StringSelector, ActionBar, SettingsSheet, LevelMeter, ProgressRow ("use client")

@@ -15,6 +15,7 @@ import { ProgressRow } from "@/components/ProgressRow";
 import { SettingsSheet, type SettingsPatch } from "@/components/SettingsSheet";
 import { StringSelector } from "@/components/StringSelector";
 import { TunerMeter } from "@/components/TunerMeter";
+import { useHaptics } from "@/hooks/useHaptics";
 import { useReferenceTone } from "@/hooks/useReferenceTone";
 import { useTuner } from "@/hooks/useTuner";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -76,10 +77,8 @@ function createSettingsStore(): SettingsStore {
     },
     update: (patch) => {
       const settings: Settings = { ...snapshot.settings, ...patch };
-      if (
-        settings.notation === snapshot.settings.notation &&
-        settings.autoAdvance === snapshot.settings.autoAdvance
-      ) {
+      const keys: ReadonlyArray<keyof SettingsPatch> = ["notation", "haptics", "autoAdvance"];
+      if (keys.every((key) => settings[key] === snapshot.settings[key])) {
         return;
       }
       snapshot = { ...snapshot, settings };
@@ -136,6 +135,7 @@ export function Tuner() {
   });
   const { isPlaying, play, stop } = useReferenceTone();
   useWakeLock(status.kind === "listening");
+  const { supported: hapticsSupported } = useHaptics(progress, settings.haptics);
 
   const targetString =
     mode.kind === "manual"
@@ -349,6 +349,7 @@ export function Tuner() {
       {debugEnabled && <DebugTimingPanel timing={timing} />}
 
       <SettingsSheet
+        hapticsSupported={hapticsSupported}
         onChange={settingsStore.update}
         onClose={() => {
           setSettingsOpen(false);

@@ -121,3 +121,12 @@ export const ADVANCE_DELAY_MS = 800;
  * previous string still rings, in milliseconds. Inactivity does not count.
  */
 export const ADVANCE_SETTLE_MS = 1000;
+
+/** Duration of the vibration pulse when a string gets its ✓, in milliseconds. */
+export const HAPTIC_PULSE_MS = 40;
+
+/**
+ * Detection stays suspended this long after the pulse, in milliseconds: the
+ * phone may rest on the guitar body, and the buzz reaches the microphone.
+ */
+export const HAPTIC_DETECTION_TAIL_MS = 100;

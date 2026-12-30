@@ -72,6 +72,7 @@ Aprovada em 2026-12-29. Detalhes em `spec.md`, seção 10. Começa após a T17.
   _Andamento (2026-12-29): A15 em `lib/audio/tuning-progress.test.ts` e `frame-pipeline.test.ts`; fluxo E2 → corda 5 com "Próxima: corda 5, A" e o switch do painel cobertos em jsdom. Falta o A23 no celular com violão; sem essa evidência em "Decisões", a tarefa fica aberta._
 - [ ] **T24 — Vibração ao afinar.** `useHaptics` ("use client"): um pulso por corda marcada, suspensão da detecção durante pulso + cauda, feature detection com opção desabilitada e texto "Não disponível neste aparelho" quando não houver suporte.
   *Pronto quando:* A18 passa (com `navigator.vibrate` falso); A24 validado no Android e no iOS.
+  _Andamento (2026-12-29): A18 em `hooks/useHaptics.lifecycle.test.tsx` (com e sem `navigator.vibrate`) e no fluxo do `Tuner` em jsdom. Falta o A24 (Android: vibra sem leitura espúria com o celular apoiado no violão; iOS: opção desabilitada); sem essa evidência em "Decisões", a tarefa fica aberta._
 ## Fase 6: v1.1, médio esforço
 Aprovada em 2026-12-29.
 - [ ] **T25 — Contexto de afinação no DSP.** `TuningContext` (`spec.md` 10.4): `pitch.ts` parametrizado por `a4Hz`; `detectPitch` recebe a faixa de frequência; `tuning-state` e `frame-pipeline` recebem o contexto por frame, com reset na troca; alvos em vez do `STRINGS` global; janela Manual adaptativa por corda (RF17). Só refatoração: o contexto padrão reproduz o MVP.

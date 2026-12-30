@@ -6,6 +6,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { Tuner } from "@/components/Tuner";
+import { suspendPitchDetectionUntil } from "@/hooks/audio-context";
 import {
   FakeAudioWorkletNode,
   installFakeWebAudio,
@@ -330,6 +331,73 @@ describe("Tuner automatic advance (T23)", () => {
     expect(stringButton(6).getAttribute("aria-label")).toContain(", afinada");
     expect(stringButton(6).getAttribute("aria-pressed")).toBe("true");
     expect(statusText()).toBe("Ouvindo");
+  });
+});
+
+describe("Tuner vibration (T24)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "vibrate");
+    suspendPitchDetectionUntil(0);
+  });
+
+  function openSettings() {
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Ajustes" }));
+    });
+  }
+
+  test("without navigator.vibrate the switch is disabled with an explanation", () => {
+    renderTuner();
+    openSettings();
+
+    const toggle = screen.getByRole("switch", { name: "Vibrar ao afinar uma corda" });
+    expect(toggle).toHaveProperty("disabled", true);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(toggle.getAttribute("aria-describedby")).not.toBeNull();
+    expect(screen.getByText("Não disponível neste aparelho")).toBeTruthy();
+    expect(storedSettings()).toMatchObject({ haptics: true });
+  });
+
+  test("vibrates once when a string gets its ✓, and can be turned off", async () => {
+    const vibrate = vi.fn((_pattern: number | number[]) => true);
+    Object.defineProperty(navigator, "vibrate", { configurable: true, value: vibrate });
+    installFakeWebAudio();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const now = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    renderTuner();
+    openSettings();
+    const toggle = screen.getByRole("switch", { name: "Vibrar ao afinar uma corda" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Fechar ajustes" }));
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Toque para afinar" }));
+    });
+    const worklet = FakeAudioWorkletNode.instances.at(-1);
+    const g3 = STRINGS[3];
+    if (worklet === undefined || g3 === undefined) {
+      throw new Error("tuner did not start");
+    }
+    const samples = generateSineWave({ frequencyHz: g3.frequency, sampleRate: 48000, length: 4096, amplitude: 0.1 });
+    for (let nowMs = 1_043; nowMs <= 3_000; nowMs += 43) {
+      now.mockReturnValue(nowMs);
+      act(() => {
+        worklet.port.emit({ type: "frame", samples, sampleRate: 48000 });
+      });
+    }
+
+    expect(stringButton(3).getAttribute("aria-label")).toContain(", afinada");
+    expect(vibrate).toHaveBeenCalledTimes(1);
+
+    openSettings();
+    act(() => {
+      fireEvent.click(screen.getByRole("switch", { name: "Vibrar ao afinar uma corda" }));
+    });
+    expect(storedSettings()).toMatchObject({ haptics: false });
   });
 });
 
