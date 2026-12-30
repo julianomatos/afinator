@@ -17,66 +17,63 @@ import { useWakeLock } from "@/hooks/useWakeLock";
 import { STRINGS } from "@/lib/audio/pitch";
 import type { TunerMode } from "@/lib/audio/tuning-state";
 import {
-  getTunerStatusMessage,
-  parseStoredTunerMode,
-  serializeTunerMode,
-} from "@/components/tuner-utils";
+  DEFAULT_SETTINGS,
+  type Settings,
+  isSameMode,
+  readSettings,
+  writeSettings,
+} from "@/lib/settings";
+import { getTunerStatusMessage } from "@/components/tuner-utils";
 import { getStringSelectionMode } from "@/components/StringSelector";
 
-const MODE_STORAGE_KEY = "afinador:last-mode";
-const INITIAL_MODE: TunerMode = { kind: "auto" };
-
-interface ModeSnapshot {
-  readonly mode: TunerMode;
+interface SettingsSnapshot {
+  readonly settings: Settings;
+  /** False until storage has been read in an effect (never during rendering). */
   readonly loaded: boolean;
 }
 
-interface ModeStore {
-  readonly getSnapshot: () => ModeSnapshot;
-  readonly getServerSnapshot: () => ModeSnapshot;
+interface SettingsStore {
+  readonly getSnapshot: () => SettingsSnapshot;
+  readonly getServerSnapshot: () => SettingsSnapshot;
   readonly subscribe: (listener: () => void) => () => void;
   readonly setMode: (mode: TunerMode) => void;
-  readonly hydrate: (mode: TunerMode | null) => void;
+  readonly hydrate: (settings: Settings) => void;
 }
 
-const INITIAL_MODE_SNAPSHOT: ModeSnapshot = {
-  mode: INITIAL_MODE,
+const INITIAL_SETTINGS_SNAPSHOT: SettingsSnapshot = {
+  settings: DEFAULT_SETTINGS,
   loaded: false,
 };
 
-function createModeStore(): ModeStore {
-  let snapshot = INITIAL_MODE_SNAPSHOT;
+function createSettingsStore(): SettingsStore {
+  let snapshot = INITIAL_SETTINGS_SNAPSHOT;
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of listeners) {
       listener();
     }
   };
-  const isSameMode = (first: TunerMode, second: TunerMode): boolean =>
-    first.kind === second.kind &&
-    (first.kind === "auto" ||
-      (second.kind === "manual" && first.stringIndex === second.stringIndex));
 
   return {
     getSnapshot: () => snapshot,
-    getServerSnapshot: () => INITIAL_MODE_SNAPSHOT,
+    getServerSnapshot: () => INITIAL_SETTINGS_SNAPSHOT,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     setMode: (mode) => {
-      if (isSameMode(snapshot.mode, mode)) {
+      if (isSameMode(snapshot.settings.lastMode, mode)) {
         return;
       }
-      snapshot = { ...snapshot, mode };
+      snapshot = { ...snapshot, settings: { ...snapshot.settings, lastMode: mode } };
       notify();
     },
-    hydrate: (mode) => {
-      const restoredMode = mode ?? snapshot.mode;
-      if (snapshot.loaded && isSameMode(snapshot.mode, restoredMode)) {
+    hydrate: (settings) => {
+      // Strict Mode runs the read effect twice: the second read keeps the snapshot.
+      if (snapshot.loaded) {
         return;
       }
-      snapshot = { mode: restoredMode, loaded: true };
+      snapshot = { settings, loaded: true };
       notify();
     },
   };
@@ -93,13 +90,13 @@ function readDebugFlag(): boolean {
 }
 
 export function Tuner() {
-  const [modeStore] = useState(createModeStore);
-  const modeSnapshot = useSyncExternalStore(
-    modeStore.subscribe,
-    modeStore.getSnapshot,
-    modeStore.getServerSnapshot,
+  const [settingsStore] = useState(createSettingsStore);
+  const { settings, loaded: settingsLoaded } = useSyncExternalStore(
+    settingsStore.subscribe,
+    settingsStore.getSnapshot,
+    settingsStore.getServerSnapshot,
   );
-  const { mode, loaded: modeLoaded } = modeSnapshot;
+  const mode = settings.lastMode;
   const [referenceToneError, setReferenceToneError] = useState<string | null>(
     null,
   );
@@ -123,26 +120,23 @@ export function Tuner() {
 
   useEffect(() => {
     try {
-      const restoredMode = parseStoredTunerMode(
-        window.localStorage.getItem(MODE_STORAGE_KEY),
-      );
-      modeStore.hydrate(restoredMode);
+      settingsStore.hydrate(readSettings(window.localStorage));
     } catch (error: unknown) {
-      console.warn("Não foi possível restaurar o modo de afinação.", error);
-      modeStore.hydrate(null);
+      console.warn("Não foi possível restaurar os ajustes.", error);
+      settingsStore.hydrate(DEFAULT_SETTINGS);
     }
-  }, [modeStore]);
+  }, [settingsStore]);
 
   useEffect(() => {
-    if (!modeLoaded) {
+    if (!settingsLoaded) {
       return;
     }
     try {
-      window.localStorage.setItem(MODE_STORAGE_KEY, serializeTunerMode(mode));
+      writeSettings(window.localStorage, settings);
     } catch (error: unknown) {
-      console.warn("Não foi possível salvar o modo de afinação.", error);
+      console.warn("Não foi possível salvar os ajustes.", error);
     }
-  }, [mode, modeLoaded]);
+  }, [settings, settingsLoaded]);
 
   const handleStart = useCallback((stringIndex?: number) => {
     if (
@@ -155,26 +149,26 @@ export function Tuner() {
       return;
     }
     if (stringIndex !== undefined) {
-      modeStore.setMode({ kind: "manual", stringIndex });
+      settingsStore.setMode({ kind: "manual", stringIndex });
     } else if (status.kind === "idle") {
-      modeStore.setMode({ kind: "auto" });
+      settingsStore.setMode({ kind: "auto" });
     }
     void start(stringIndex).catch((error: unknown) => {
       console.error("Não foi possível iniciar o afinador.", error);
     });
-  }, [modeStore, start, status]);
+  }, [settingsStore, start, status]);
 
   const handleStringSelect = useCallback(
     (stringIndex: number) => {
       if (status.kind === "listening" || status.kind === "requesting") {
-        modeStore.setMode(
+        settingsStore.setMode(
           getStringSelectionMode(mode, stringIndex),
         );
         return;
       }
       handleStart(stringIndex);
     },
-    [handleStart, mode, modeStore, status.kind],
+    [handleStart, mode, settingsStore, status.kind],
   );
 
   const handleReferenceToneToggle = useCallback(() => {
@@ -248,7 +242,7 @@ export function Tuner() {
         )}
         <StringSelector
           mode={mode}
-          onModeChange={modeStore.setMode}
+          onModeChange={settingsStore.setMode}
           onStringSelect={handleStringSelect}
           tuning={tuning}
         />
@@ -258,7 +252,7 @@ export function Tuner() {
         highlightedStringIndex={tuning.highlightedStringIndex}
         isReferenceTonePlaying={isPlaying}
         mode={mode}
-        onModeChange={modeStore.setMode}
+        onModeChange={settingsStore.setMode}
         onToggleReferenceTone={handleReferenceToneToggle}
       />
 

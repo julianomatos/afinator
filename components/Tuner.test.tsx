@@ -2,10 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 
 import { Tuner } from "@/components/Tuner";
-import {
-  getTunerStatusMessage,
-  parseStoredTunerMode,
-} from "@/components/tuner-utils";
+import { getTunerStatusMessage } from "@/components/tuner-utils";
 import type { TunerStatus } from "@/hooks/useTuner";
 
 const statusMessageCases: ReadonlyArray<readonly [TunerStatus, string]> = [
@@ -31,23 +28,6 @@ const statusMessageCases: ReadonlyArray<readonly [TunerStatus, string]> = [
     "O afinador precisa de conexão segura (HTTPS).",
   ],
 ];
-
-describe("parseStoredTunerMode", () => {
-  test("restores Auto and valid manual string selections", () => {
-    expect(parseStoredTunerMode("auto")).toEqual({ kind: "auto" });
-    expect(parseStoredTunerMode("manual:5")).toEqual({
-      kind: "manual",
-      stringIndex: 5,
-    });
-  });
-
-  test("rejects malformed or out-of-range stored values", () => {
-    expect(parseStoredTunerMode(null)).toBeNull();
-    expect(parseStoredTunerMode("manual:6")).toBeNull();
-    expect(parseStoredTunerMode("manual:1.5")).toBeNull();
-    expect(parseStoredTunerMode("other")).toBeNull();
-  });
-});
 
 describe("getTunerStatusMessage", () => {
   test.each(statusMessageCases)("maps %s to a clear message", (status, message) => {

@@ -39,11 +39,12 @@ public/
     frame-timing.ts                # estatísticas de custo por frame e latência (painel ?debug, critério A9)
     test-utils/signals.ts          # geradores sintéticos (senoide, harmônicos, ruído com seed)
     *.test.ts
+  lib/settings.ts                  # ajustes persistidos (spec 10.2): tipo, padrões, type guard, migração; storage injetado
   hooks/                           # useTuner, useReferenceTone, useWakeLock ("use client")
     test-utils/fake-web-audio.ts   # fakes de AudioContext, worklet e getUserMedia para testes jsdom
     audio-context.ts               # AudioContext único compartilhado por leases + suspensão da detecção
   components/                      # Tuner, TunerMeter, StringSelector, ActionBar ("use client")
-    tuner-utils.ts                 # mensagens de status e (de)serialização do modo
+    tuner-utils.ts                 # mensagens de status
 ```
  
 ## 4. Regras de Arquitetura e Código

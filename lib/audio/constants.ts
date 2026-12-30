@@ -90,3 +90,12 @@ export const FRAME_TIMING_WINDOW = 200;
 
 /** Minimum interval between debug timing panel updates, in milliseconds. */
 export const DEBUG_TIMING_REFRESH_MS = 1000;
+
+/** Lowest selectable reference pitch for A4 (calibration, v1.1), in hertz. */
+export const A4_MIN_HZ = 432;
+
+/** Highest selectable reference pitch for A4 (calibration, v1.1), in hertz. */
+export const A4_MAX_HZ = 446;
+
+/** Highest capo fret (v1.1); each fret raises every target by one semitone. */
+export const CAPO_MAX_FRET = 7;

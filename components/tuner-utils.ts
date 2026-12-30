@@ -1,34 +1,4 @@
-import { STRINGS } from "@/lib/audio/pitch";
 import type { TunerStatus } from "@/hooks/useTuner";
-import type { TunerMode } from "@/lib/audio/tuning-state";
-
-export function parseStoredTunerMode(value: string | null): TunerMode | null {
-  if (value === "auto") {
-    return { kind: "auto" };
-  }
-  if (value === null || !value.startsWith("manual:")) {
-    return null;
-  }
-
-  const indexText = value.slice("manual:".length);
-  if (!/^[0-5]$/.test(indexText)) {
-    return null;
-  }
-  const stringIndex = Number(indexText);
-  return STRINGS[stringIndex] === undefined
-    ? null
-    : { kind: "manual", stringIndex };
-}
-
-export function serializeTunerMode(mode: TunerMode): string {
-  if (mode.kind === "auto") {
-    return "auto";
-  }
-  if (STRINGS[mode.stringIndex] === undefined) {
-    throw new RangeError("manual mode stringIndex is outside standard tuning");
-  }
-  return `manual:${mode.stringIndex}`;
-}
 
 /**
  * Header status text. While the reference tone plays, detection is suspended,
