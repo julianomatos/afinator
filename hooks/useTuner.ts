@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AUTO_RESUME_TIMEOUT_MS,
   DEBUG_TIMING_REFRESH_MS,
+  LEVEL_METER_MIN_DB,
 } from "@/lib/audio/constants";
 import { TunerFramePipeline } from "@/lib/audio/frame-pipeline";
 import {
@@ -44,6 +45,8 @@ export type TunerStatus =
 export interface UseTunerResult {
   readonly status: TunerStatus;
   readonly tuning: TuningState;
+  /** Quantized input level in dBFS (spec.md RF13); LEVEL_METER_MIN_DB when not listening. */
+  readonly levelDb: number;
   /** Per-frame analysis timing; null unless `measureTiming` is on. */
   readonly timing: FrameTimingSnapshot | null;
   readonly start: (stringIndex?: number) => Promise<void>;
@@ -83,6 +86,7 @@ export function useTuner(
 ): UseTunerResult {
   const [status, setStatus] = useState<TunerStatus>({ kind: "idle" });
   const [tuning, setTuning] = useState<TuningState>(NO_TUNING_SIGNAL);
+  const [levelDb, setLevelDb] = useState(LEVEL_METER_MIN_DB);
   const [timing, setTiming] = useState<FrameTimingSnapshot | null>(null);
   const measureTimingRef = useRef(measureTiming);
   const timingStatsRef = useRef<FrameTimingStats | null>(null);
@@ -142,6 +146,7 @@ export function useTuner(
     }
 
     pipelineRef.current?.reset();
+    setLevelDb(LEVEL_METER_MIN_DB);
     if (clearTuning) {
       setTuning(NO_TUNING_SIGNAL);
     }
@@ -352,6 +357,8 @@ export function useTuner(
           }
           // Same reference when unchanged (e.g. silence), so React skips the render.
           setTuning(result.tuning);
+          // A number: an unchanged step is skipped by React like the same reference.
+          setLevelDb(result.levelDb);
           if (result.shouldPause) {
             pause("inactivity");
           }
@@ -417,7 +424,7 @@ export function useTuner(
     };
   }, [pause, releaseAudioResources, start]);
 
-  return { status, tuning, timing, start, pause };
+  return { status, tuning, levelDb, timing, start, pause };
 }
 
 /** Maps browser media-capture exceptions to the public tuner error states. */

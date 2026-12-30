@@ -99,3 +99,9 @@ export const A4_MAX_HZ = 446;
 
 /** Highest capo fret (v1.1); each fret raises every target by one semitone. */
 export const CAPO_MAX_FRET = 7;
+
+/** Floor of the microphone level bar (empty bar), in dBFS (RMS relative to full scale). */
+export const LEVEL_METER_MIN_DB = -60;
+
+/** Resolution of the microphone level bar, in dB; only the step reaches UI state. */
+export const LEVEL_METER_STEP_DB = 5;

@@ -10,6 +10,7 @@ import {
 
 import { ActionBar } from "@/components/ActionBar";
 import { DebugTimingPanel } from "@/components/DebugTimingPanel";
+import { LevelMeter } from "@/components/LevelMeter";
 import { SettingsSheet } from "@/components/SettingsSheet";
 import { StringSelector } from "@/components/StringSelector";
 import { TunerMeter } from "@/components/TunerMeter";
@@ -121,7 +122,7 @@ export function Tuner() {
     readDebugFlag,
     () => false,
   );
-  const { status, tuning, timing, start, pause } = useTuner(mode, {
+  const { status, tuning, levelDb, timing, start, pause } = useTuner(mode, {
     measureTiming: debugEnabled,
   });
   const { isPlaying, play, stop } = useReferenceTone();
@@ -225,13 +226,16 @@ export function Tuner() {
     <main className="flex min-h-dvh flex-col bg-[#09090B] px-4 py-4 text-zinc-50">
       <header className="flex min-h-12 items-center justify-between gap-3">
         <h1 className="sr-only">Afinador de violão</h1>
-        <p
-          aria-live="polite"
-          className={`min-w-0 truncate text-sm ${statusColor}`}
-          role="status"
-        >
-          {getTunerStatusMessage(status, isPlaying)}
-        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          {status.kind === "listening" && <LevelMeter levelDb={levelDb} />}
+          <p
+            aria-live="polite"
+            className={`min-w-0 truncate text-sm ${statusColor}`}
+            role="status"
+          >
+            {getTunerStatusMessage(status, isPlaying)}
+          </p>
+        </div>
         <div className="flex shrink-0 items-center gap-2">
           <button
             ref={settingsOpenerRef}

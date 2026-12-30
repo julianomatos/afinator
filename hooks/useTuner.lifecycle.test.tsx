@@ -19,7 +19,11 @@ import {
   type TunerErrorReason,
   type UseTunerOptions,
 } from "@/hooks/useTuner";
-import { AUTO_RESUME_TIMEOUT_MS, IDLE_TIMEOUT_MS } from "@/lib/audio/constants";
+import {
+  AUTO_RESUME_TIMEOUT_MS,
+  IDLE_TIMEOUT_MS,
+  LEVEL_METER_MIN_DB,
+} from "@/lib/audio/constants";
 import { STRINGS } from "@/lib/audio/pitch";
 import { generateSineWave } from "@/lib/audio/test-utils/signals";
 import type { TunerMode } from "@/lib/audio/tuning-state";
@@ -203,6 +207,46 @@ describe("useTuner lifecycle (Strict Mode)", () => {
     expect(result.current.tuning.highlightedStringIndex).toBe(1);
     expect(result.current.tuning.note?.name).toBe("A");
     expect(Math.abs(result.current.tuning.cents ?? 99)).toBeLessThan(2);
+  });
+});
+
+describe("useTuner level meter (T21)", () => {
+  test("publishes the level step, skips renders while it repeats, and clears on pause", async () => {
+    let renders = 0;
+    const { result } = renderHook(
+      () => {
+        renders += 1;
+        return useTuner(AUTO);
+      },
+      { wrapper: StrictWrapper },
+    );
+    await act(() => result.current.start());
+    expect(result.current.levelDb).toBe(LEVEL_METER_MIN_DB);
+
+    const silence = new Float32Array(4096);
+    // React may render once more before it starts bailing out of equal
+    // updates; after that, steady silence must not render at all.
+    for (let frame = 0; frame < 3; frame += 1) {
+      emitFrame(silence);
+    }
+    const rendersAfterWarmUp = renders;
+    for (let frame = 0; frame < 30; frame += 1) {
+      emitFrame(silence);
+    }
+    expect(renders).toBe(rendersAfterWarmUp);
+
+    emitFrame(
+      generateSineWave({
+        frequencyHz: 110,
+        sampleRate: 48000,
+        length: 4096,
+        amplitude: 0.1 * Math.SQRT2,
+      }),
+    );
+    expect(result.current.levelDb).toBe(-20);
+
+    act(() => result.current.pause("user"));
+    expect(result.current.levelDb).toBe(LEVEL_METER_MIN_DB);
   });
 });
 

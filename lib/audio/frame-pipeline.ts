@@ -4,6 +4,7 @@ import {
   type TunerMode,
   type TuningState,
 } from "@/lib/audio/tuning-state";
+import { levelStepFromRms } from "@/lib/audio/level-meter";
 import { detectPitch, rms } from "@/lib/audio/yin";
 
 export interface PipelineFrame {
@@ -22,6 +23,11 @@ export interface PipelineResult {
   readonly shouldPause: boolean;
   /** Amplitude gate state after this frame (used by the debug latency measurement). */
   readonly gateOpen: boolean;
+  /**
+   * Input level step in dBFS (spec.md RF13), quantized so a steady input keeps
+   * the same number. Suspended frames count as silence (LEVEL_METER_MIN_DB).
+   */
+  readonly levelDb: number;
 }
 
 /**
@@ -80,6 +86,7 @@ export class TunerFramePipeline {
       hasValidReading,
       shouldPause: inactivity.shouldPause,
       gateOpen: this.machine.gateOpen,
+      levelDb: levelStepFromRms(frameRms),
     };
   }
 }

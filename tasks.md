@@ -61,8 +61,9 @@ Aprovada em 2026-12-29. Detalhes em `spec.md`, seção 10. Começa após a T17.
 - [x] **T20 — Notação Dó-Ré-Mi.** `formatNoteName(pitchClass, notation)` puro; aplicar na nota grande, no seletor, nas mensagens e nos `aria-label`; opção no painel de ajustes.
   *Pronto quando:* A16 passa; "Sol♯" + oitava cabe em 360 px sem quebrar linha, nos dois sistemas.
   _Concluída (2026-12-29): A16 em `lib/note-names.test.ts`; medição a 360 px registrada em "Decisões" do `spec.md`._
-- [ ] **T21 — Nível do microfone.** Pipeline emite o degrau de nível quantizado (dBFS); componente da barra com a marca do gate; visível só em `listening`; `aria-hidden`.
+- [x] **T21 — Nível do microfone.** Pipeline emite o degrau de nível quantizado (dBFS); componente da barra com a marca do gate; visível só em `listening`; `aria-hidden`.
   *Pronto quando:* A17 passa; em silêncio estável não há re-render por frame (mesma referência de estado).
+  _Concluída (2026-12-29): A17 em `lib/audio/level-meter.test.ts` e `frame-pipeline.test.ts`; ausência de re-render em silêncio em `hooks/useTuner.lifecycle.test.tsx`._
 - [ ] **T22 — Progresso das cordas.** `lib/audio/tuning-progress.ts` puro (`nowMs` injetado): marcar com `TUNED_CONFIRM_MS` em `in-tune`, desmarcar com `TUNED_CONFIRM_MS` em `out-of-tune`, regras de Auto e Manual, reset pelas trocas de contexto. UI: ✓ no seletor, "N de M afinadas", "Recomeçar".
   *Pronto quando:* A14 passa; no celular, afinar as 6 cordas mostra os 6 ✓ e "Recomeçar" limpa.
 - [ ] **T23 — Avanço automático no Manual.** No módulo de progresso: avanço após `ADVANCE_DELAY_MS` para a próxima corda sem ✓, janela `ADVANCE_SETTLE_MS` com leituras ignoradas e sem contar inatividade, "Todas as cordas afinadas", anúncio "Próxima: corda N" no status; opção `autoAdvance` no painel.

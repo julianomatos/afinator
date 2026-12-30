@@ -1,9 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { IDLE_TIMEOUT_MS, RMS_GATE_OFF, RMS_GATE_ON } from "@/lib/audio/constants";
+import {
+  IDLE_TIMEOUT_MS,
+  LEVEL_METER_MIN_DB,
+  RMS_GATE_OFF,
+  RMS_GATE_ON,
+} from "@/lib/audio/constants";
 import { TunerFramePipeline } from "@/lib/audio/frame-pipeline";
 import { centsBetween, STRINGS } from "@/lib/audio/pitch";
-import { generateSineWave } from "@/lib/audio/test-utils/signals";
+import { generateSineWave, generateWhiteNoise } from "@/lib/audio/test-utils/signals";
 import { RmsGate, type TunerMode } from "@/lib/audio/tuning-state";
 
 const FRAME_LENGTH = 4096;
@@ -79,6 +84,52 @@ describe("TunerFramePipeline", () => {
 
     expect(first.tuning.status).toBe("no-signal");
     expect(second.tuning).toBe(first.tuning);
+  });
+
+  test("A17: steady room noise keeps the same state and the same level step", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(0);
+    // Different seeded noise each frame at ~-50 dBFS, below the gate (-40 dBFS).
+    const results = Array.from({ length: 20 }, (_, index) =>
+      pipeline.process({
+        samples: generateWhiteNoise({ length: FRAME_LENGTH, amplitude: 0.0045, seed: index + 1 }),
+        sampleRate: 48000,
+        nowMs: (index + 1) * FRAME_MS,
+        mode: AUTO,
+        detectionSuspended: false,
+      }),
+    );
+
+    const first = results[0];
+    expect(first?.tuning.status).toBe("no-signal");
+    for (const result of results) {
+      expect(result.tuning).toBe(first?.tuning);
+      expect(result.levelDb).toBe(first?.levelDb);
+    }
+    expect(first?.levelDb).toBe(-55);
+  });
+
+  test("reports the quantized input level, and silence while suspended", () => {
+    const pipeline = new TunerFramePipeline();
+    pipeline.start(0);
+    const frame = sineFrame(stringFrequency(1), 48000, 0.1);
+    const open = pipeline.process({
+      samples: frame,
+      sampleRate: 48000,
+      nowMs: FRAME_MS,
+      mode: AUTO,
+      detectionSuspended: false,
+    });
+    const suspended = pipeline.process({
+      samples: frame,
+      sampleRate: 48000,
+      nowMs: 2 * FRAME_MS,
+      mode: AUTO,
+      detectionSuspended: true,
+    });
+
+    expect(open.levelDb).toBe(-20);
+    expect(suspended.levelDb).toBe(LEVEL_METER_MIN_DB);
   });
 
   test("keeps analysing a decaying string between the gate thresholds", () => {
