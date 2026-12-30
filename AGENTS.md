@@ -78,5 +78,5 @@ public/
 3. Ambiguidade ou conflito entre documentos: parar e perguntar. Decisões tomadas são registradas na seção "Decisões" do `spec.md`.
 4. Não adicionar funcionalidades fora do escopo do MVP (ver `spec.md`, seção 2).
 ## 7. Scripts esperados
-`dev`, `build`, `start`, `test`, `typecheck` (`tsc --noEmit`), `lint`.
+`dev`, `build`, `test`, `typecheck` (`tsc --noEmit`), `lint`. Não há `start`: com `output: 'export'` o build é estático; para testar o build de produção, servir a pasta `out/` com qualquer servidor estático em `localhost`.
  
