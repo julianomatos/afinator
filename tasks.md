@@ -50,6 +50,34 @@ Regra: uma tarefa por vez, na ordem. Cada tarefa só termina com `npm run typech
   5. Medir latência e tempo de análise por frame (A9). Se `> 5 ms`, mover YIN para Web Worker.
   6. Registrar valores finais das constantes e o dispositivo usado em "Decisões" no `spec.md`.
   *Pronto quando:* A6, A8 e A9 atendidos.
-## Backlog (fora do MVP)
-Afinações alternativas, calibração de A4, outros instrumentos, vibração háptica ao afinar, modo claro.
+## Fase 5: v1.1, ganhos rápidos
+Aprovada em 2026-12-29. Detalhes em `spec.md`, seção 10. Começa após a T17.
+- [ ] **T18 — `ds.md` da v1.1.** Especificar no `ds.md`: painel de ajustes (bottom sheet de um nível) e o botão que o abre, linha de resumo dos ajustes fora do padrão, ✓ por corda + "N de M afinadas" + "Recomeçar", barra de nível do microfone, mensagens novas de status ("Todas as cordas afinadas", "Próxima: corda N, <nota>"), notação Dó-Ré-Mi na nota grande e no seletor (letras continua o padrão), seletor com 6 ou 4 cordas.
+  *Pronto quando:* `ds.md` atualizado e aprovado pelo usuário.
+- [ ] **T19 — Ajustes persistidos.** Tipo `Settings`, padrões, type guard campo a campo e (de)serialização em módulo puro; migração de `afinador:last-mode`; leitura em `useEffect` com try/catch, gravação a cada mudança; `Tuner` passa a usar os ajustes em vez do armazenamento só do modo.
+  *Pronto quando:* A13 passa; sem erro de hidratação; recarregar a página mantém os ajustes.
+- [ ] **T20 — Notação Dó-Ré-Mi.** `formatNoteName(pitchClass, notation)` puro; aplicar na nota grande, no seletor, nas mensagens e nos `aria-label`; opção no painel de ajustes.
+  *Pronto quando:* A16 passa; "Sol♯" + oitava cabe em 360 px sem quebrar linha, nos dois sistemas.
+- [ ] **T21 — Nível do microfone.** Pipeline emite o degrau de nível quantizado (dBFS); componente da barra com a marca do gate; visível só em `listening`; `aria-hidden`.
+  *Pronto quando:* A17 passa; em silêncio estável não há re-render por frame (mesma referência de estado).
+- [ ] **T22 — Progresso das cordas.** `lib/audio/tuning-progress.ts` puro (`nowMs` injetado): marcar com `TUNED_CONFIRM_MS` em `in-tune`, desmarcar com `TUNED_CONFIRM_MS` em `out-of-tune`, regras de Auto e Manual, reset pelas trocas de contexto. UI: ✓ no seletor, "N de M afinadas", "Recomeçar".
+  *Pronto quando:* A14 passa; no celular, afinar as 6 cordas mostra os 6 ✓ e "Recomeçar" limpa.
+- [ ] **T23 — Avanço automático no Manual.** No módulo de progresso: avanço após `ADVANCE_DELAY_MS` para a próxima corda sem ✓, janela `ADVANCE_SETTLE_MS` com leituras ignoradas e sem contar inatividade, "Todas as cordas afinadas", anúncio "Próxima: corda N" no status; opção `autoAdvance` no painel.
+  *Pronto quando:* A15 passa; A23 (afinar as 6 cordas sem tocar na tela) validado no celular com violão.
+- [ ] **T24 — Vibração ao afinar.** `useHaptics` ("use client"): um pulso por corda marcada, suspensão da detecção durante pulso + cauda, feature detection com opção desabilitada e texto "Não disponível neste aparelho" quando não houver suporte.
+  *Pronto quando:* A18 passa (com `navigator.vibrate` falso); A24 validado no Android e no iOS.
+## Fase 6: v1.1, médio esforço
+Aprovada em 2026-12-29.
+- [ ] **T25 — Contexto de afinação no DSP.** `TuningContext` (`spec.md` 10.4): `pitch.ts` parametrizado por `a4Hz`; `detectPitch` recebe a faixa de frequência; `tuning-state` e `frame-pipeline` recebem o contexto por frame, com reset na troca; alvos em vez do `STRINGS` global; janela Manual adaptativa por corda (RF17). Só refatoração: o contexto padrão reproduz o MVP.
+  *Pronto quando:* A22 passa (suíte atual verde sem alterar limites); testes novos do reset por troca de contexto e da janela adaptativa.
+- [ ] **T26 — Calibração do Lá (A4).** Ajuste `a4Hz` (`A4_MIN_HZ`..`A4_MAX_HZ`) no painel, aplicado aos alvos, à nota em Auto e ao tom de referência; aparece no resumo quando ≠ 440.
+  *Pronto quando:* parte de A4 do critério A19 passa; o tom de referência toca a frequência calibrada.
+- [ ] **T27 — Afinações alternativas (violão 6).** Presets da tabela de RF17 como dados (MIDI); seletor de afinação no painel; nomes das cordas no seletor seguem o preset; troca reinicia progresso e modo.
+  *Pronto quando:* A20 passa; matriz A1 reduzida verde para as cordas mais graves novas (D2, E♭2).
+- [ ] **T28 — Capotraste.** `capoFret` 0..`CAPO_MAX_FRET` no painel; alvos `midi + capoFret`; seletor mostra a nota soando; resumo "Capo N"; tom de referência transposto.
+  *Pronto quando:* parte de capo do critério A19 passa.
+- [ ] **T29 — Cavaquinho.** Definição de instrumento (presets e faixa do YIN de RF18); seletor com 4 cordas conforme o `ds.md`; troca de instrumento no painel; ampliar a suíte de aceitação para as cordas do cavaquinho.
+  *Pronto quando:* A21 passa (ou o resultado fica registrado e a decisão é tomada com o usuário); A25 validado com cavaquinho real.
+## Backlog (fora do MVP e da v1.1)
+Violão de 7 cordas, viola caipira, outros instrumentos, modo claro, metrônomo, modo estroboscópico de alta precisão, checagem de oitava na 12ª casa, histórico.
  

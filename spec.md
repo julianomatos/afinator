@@ -7,6 +7,8 @@ Entregar um afinador de violão preciso, responsivo e sem distrações, instalá
 **Dentro do MVP:** afinação padrão (A4 = 440 Hz), 6 cordas, modo Automático e Manual, tom de referência, wake lock, PWA offline, tema escuro.
  
 **Fora do MVP (backlog):** afinações alternativas (Drop D, DADGAD…), calibração de A4, outros instrumentos, histórico, ajustes persistidos além do último modo usado, i18n.
+
+**v1.1 (aprovada):** parte do backlog está especificada na seção 10 (afinações alternativas, calibração de A4, capotraste, cavaquinho, ajustes persistidos, progresso das cordas, avanço automático, notação Dó-Ré-Mi, nível do microfone, vibração).
  
 ## 3. Requisitos Funcionais
 - **RF01 — Ativação de Áudio:** no estado `idle`, o usuário inicia pelo CTA central **"Toque para afinar"** ou tocando uma das cordas; o CTA inicia em Auto, enquanto tocar numa corda inicia a captura já em modo Manual com aquela corda travada. `AudioContext` e `getUserMedia` são chamados dentro do handler do gesto. O microfone nunca inicia automaticamente ao carregar a página.
@@ -152,7 +154,130 @@ Manuais (dispositivo real):
 - **A10:** com relógio `nowMs` injetado, o timeout de inatividade só pausa após `IDLE_TIMEOUT_MS` sem leitura válida; qualquer leitura válida reinicia o contador; detecção suspensa pelo tom não dispara o timeout.
 - **A11:** em `idle`, tocar no CTA inicia o microfone; tocar numa corda inicia o microfone e trava exatamente essa corda em Manual.
 - **A12:** ao voltar à aba, desktop/Android retomam a escuta sem novo toque ou exibem "Toque para retomar" após `AUTO_RESUME_TIMEOUT_MS`; validar o resultado em dispositivo real e anotar o comportamento em iOS.
-## 10. Decisões
+## 10. Evolução v1.1 (aprovada em 2026-12-29)
+Itens retirados do backlog para a próxima versão. Esta seção complementa as anteriores; onde houver conflito com o MVP, vale esta seção. Princípios mantidos: 100% offline, sem backend, DSP puro e determinístico, uma tela principal sem distrações, alvos de toque ≥ 48 px.
+
+### 10.1 Escopo
+**Fase A, ganhos rápidos (sem mudar a detecção):** progresso das cordas, avanço automático no Manual, notação Dó-Ré-Mi, indicador de nível do microfone, vibração ao afinar.
+
+**Fase B, médio esforço (muda o contexto de afinação do DSP):** afinações alternativas, calibração do Lá (A4), capotraste e cavaquinho.
+
+**Continua fora:** violão de 7 cordas, viola caipira, histórico, metrônomo, acordes/lições/jogos, modo estroboscópico de alta precisão (exige melhorar a precisão a 20 dB de SNR antes; ver T07 em "Decisões"), checagem de oitava na 12ª casa, tema claro, i18n.
+
+### 10.2 Ajustes persistidos
+Substitui a regra "persistir apenas o último modo".
+```ts
+type Notation = 'letters' | 'solfege';
+
+type Settings = {
+  version: 1;
+  instrumentId: InstrumentId;   // ver 10.5
+  tuningId: string;             // preset do instrumento
+  capoFret: number;             // inteiro 0..CAPO_MAX_FRET
+  a4Hz: number;                 // inteiro A4_MIN_HZ..A4_MAX_HZ
+  notation: Notation;
+  haptics: boolean;
+  autoAdvance: boolean;
+  lastMode: TunerMode;          // stringIndex válido para a afinação atual
+};
+```
+- Padrões: violão 6 cordas, afinação padrão, capo 0, A4 = 440, notação `letters`, `haptics: true`, `autoAdvance: true`, modo Auto.
+- Uma chave (`afinador:settings`), lida somente em `useEffect`, validada por type guard campo a campo. Valor ausente, inválido, de outra versão ou incoerente (ex.: `tuningId` de outro instrumento, `stringIndex` fora da afinação) cai no padrão daquele campo, nunca em erro. Na primeira leitura, migra a chave antiga `afinador:last-mode` para `lastMode`.
+- Trocar instrumento, afinação, capo ou A4 zera o smoother, o estado "Afinado", o progresso das cordas (10.3) e volta o modo para Auto se o `stringIndex` deixar de existir.
+
+### 10.3 Fase A: requisitos
+- **RF10 — Progresso das cordas.** Uma corda é marcada como afinada (✓) quando o estado fica `in-tune` nela por `TUNED_CONFIRM_MS` contínuos. "Nela" significa: em Manual, a corda travada; em Auto, a corda destacada cuja nota alvo é a mesma nota mais próxima detectada. A marca só sai se a corda for medida `out-of-tune` (`|cents| > NEAR_TUNE_CENTS`) por `TUNED_CONFIRM_MS` contínuos, para que o ataque da palhetada (que começa agudo) não apague a marca. O seletor mostra o ✓ em cada corda e um resumo "N de M afinadas"; um botão "Recomeçar" limpa tudo. O progresso vale para a sessão da página (não é persistido) e é zerado pelas trocas de 10.2. Lógica pura em `lib/audio/tuning-progress.ts`, com tempo injetado (`nowMs`).
+- **RF11 — Avanço automático (somente Manual, se `autoAdvance`).** Quando a corda travada recebe o ✓, após `ADVANCE_DELAY_MS` (tempo para o usuário ver o "Afinado") a trava passa para a próxima corda sem ✓, na ordem do seletor (da mais grave para a mais aguda, voltando ao início). Durante `ADVANCE_SETTLE_MS` após o avanço, leituras são ignoradas (a corda anterior ainda soa) e o prazo de inatividade não avança, como na suspensão do tom de referência. Com todas as cordas marcadas, não avança e o status mostra "Todas as cordas afinadas". O avanço é anunciado no status (`aria-live`): "Próxima: corda 5, Lá".
+- **RF12 — Notação.** `letters` (E, A, D, G, B, E; sustenidos `C♯`…) ou `solfege` (Mi, Lá, Ré, Sol, Si, Mi; `Dó♯`…). Vale para a nota grande, o seletor, as mensagens e os `aria-label`. Notas detectadas usam sempre sustenido; nomes de presets podem usar bemol ("Meio tom abaixo (E♭)"). Função pura `formatNoteName(pitchClass, notation)`. O layout tem que comportar o nome mais longo ("Sol♯" + oitava) em 360 px sem quebrar linha.
+- **RF13 — Nível do microfone.** Enquanto `listening`, uma barra discreta mostra o nível de entrada, para o usuário saber se o microfone está ouvindo mesmo em "Toque uma corda". O pipeline converte o RMS do frame em dBFS e quantiza em degraus de `LEVEL_METER_STEP_DB` entre `LEVEL_METER_MIN_DB` e 0 dBFS; a barra marca o limiar `RMS_GATE_ON`. Só o degrau (não o RMS bruto) entra no estado de UI, para manter a otimização "mesma referência quando nada muda" (ver "Decisões", R3). Decorativa: `aria-hidden`, sem `aria-live`.
+- **RF14 — Vibração ao afinar (se `haptics`).** Um pulso de `HAPTIC_PULSE_MS` quando uma corda recebe o ✓ (uma vez por marcação, não a cada entrada em `in-tune`). Como o celular pode estar apoiado no violão, a detecção fica suspensa durante o pulso e por `HAPTIC_DETECTION_TAIL_MS` depois, pelo mesmo mecanismo do tom de referência. Feature detection de `navigator.vibrate`; sem suporte (ex.: Safari iOS), a opção aparece desabilitada com o texto "Não disponível neste aparelho" e nada falha.
+
+### 10.4 Fase B: contexto de afinação no DSP
+Hoje as cordas (`STRINGS`) e o `A4_HZ` são globais. A fase B os transforma em um parâmetro explícito, sem quebrar o determinismo:
+```ts
+type TuningTarget = { midi: number; frequency: number; stringNumber: number; stringIndex: number };
+
+type TuningContext = {
+  a4Hz: number;
+  targets: readonly TuningTarget[];   // já com capo e A4 aplicados
+  minFreqHz: number;                  // faixa do YIN para o instrumento
+  maxFreqHz: number;
+  manualLockWindowCents: number;      // ver RF17
+};
+```
+- `pitch.ts`: as conversões recebem `a4Hz` (padrão `A4_HZ`): `midiFloat = 69 + 12·log2(freq / a4Hz)`; `freqAlvo = a4Hz · 2^((midi − 69)/12)`. As frequências dos alvos continuam calculadas a partir de MIDI, nunca digitadas.
+- `yin.ts`: `detectPitch(samples, sampleRate, range)`; `tauMin`/`tauMax` derivados de `range` e do `sampleRate`. Requisito mantido: `N ≥ YIN_WINDOW + tauMax`.
+- `tuning-state.ts` e `frame-pipeline.ts`: recebem o `TuningContext` por frame; trocar o contexto equivale a trocar o modo (reset).
+- Com o contexto padrão (violão 6, padrão, capo 0, 440 Hz), o comportamento e a suíte de aceitação atuais ficam idênticos.
+
+### 10.5 Fase B: requisitos
+- **RF15 — Calibração do Lá.** `a4Hz` inteiro de `A4_MIN_HZ` a `A4_MAX_HZ` (padrão 440). Afeta alvos, nome/cents da nota em Auto e o tom de referência.
+- **RF16 — Capotraste.** `capoFret` de 0 a `CAPO_MAX_FRET`: cada alvo vira `midi + capoFret`. O seletor continua mostrando a corda e a nota soando (ex.: com capo 2 a 6ª corda mostra F♯2). Afeta o tom de referência.
+- **RF17 — Afinações alternativas e janela Manual adaptativa.** Presets por instrumento, definidos por MIDI (da corda mais grave para a mais aguda):
+
+| Instrumento | Preset | MIDI | Notas |
+|---|---|---|---|
+| Violão 6 | Padrão | 40 45 50 55 59 64 | E2 A2 D3 G3 B3 E4 |
+| Violão 6 | Meio tom abaixo | 39 44 49 54 58 63 | E♭2 A♭2 D♭3 G♭3 B♭3 E♭4 |
+| Violão 6 | Drop D | 38 45 50 55 59 64 | D2 A2 D3 G3 B3 E4 |
+| Violão 6 | DADGAD | 38 45 50 55 57 62 | D2 A2 D3 G3 A3 D4 |
+| Violão 6 | Open G | 38 43 50 55 59 62 | D2 G2 D3 G3 B3 D4 |
+| Violão 6 | Open D | 38 45 50 54 57 62 | D2 A2 D3 F♯3 A3 D4 |
+| Cavaquinho | Padrão (Ré-Sol-Si-Ré) | 62 67 71 74 | D4 G4 B4 D5 |
+| Cavaquinho | Ré-Sol-Si-Mi | 62 67 71 76 | D4 G4 B4 E5 |
+
+  Em algumas afinações, cordas vizinhas ficam a menos de 300 cents (DADGAD: G3→A3 = 200 cents), e a janela fixa de 300 cents aceitaria a corda vizinha. Por isso a janela Manual passa a ser `min(MANUAL_LOCK_WINDOW_CENTS, menorDistânciaAVizinha − MANUAL_LOCK_NEIGHBOR_MARGIN_CENTS)`, calculada por corda. Na afinação padrão continua 300 cents (a menor distância é 400 cents, G3→B3).
+- **RF18 — Instrumentos.** Violão 6 cordas e cavaquinho; cada instrumento define seus presets e a faixa do YIN:
+
+| Instrumento | `minFreqHz` | `maxFreqHz` | Observação |
+|---|---|---|---|
+| Violão 6 | 65 | 1000 | Igual ao MVP |
+| Cavaquinho | 200 | 1250 | Piso alto: menos custo e menos ruído grave aceito. Teto acima de 1000 porque E5 + capo 7 = B5 ≈ 988 Hz (≈ 1001 Hz com A4 446), e a janela Manual precisa de folga acima disso |
+
+  O seletor de cordas passa a ter 4 ou 6 botões (ver 10.7). Trocar instrumento zera o progresso e volta para Auto.
+
+### 10.6 Constantes novas (`constants.ts`, valores iniciais a calibrar)
+| Constante | Valor | Papel |
+|---|---|---|
+| `TUNED_CONFIRM_MS` | 500 | Tempo contínuo em "Afinado" (ou desafinado) para marcar (ou desmarcar) uma corda |
+| `ADVANCE_DELAY_MS` | 800 | Espera entre o ✓ e o avanço automático da trava |
+| `ADVANCE_SETTLE_MS` | 1000 | Leituras ignoradas após o avanço, enquanto a corda anterior ainda soa |
+| `LEVEL_METER_MIN_DB` / `LEVEL_METER_STEP_DB` | −60 / 5 | Faixa (dBFS) e resolução da barra de nível |
+| `HAPTIC_PULSE_MS` | 40 | Duração do pulso de vibração |
+| `HAPTIC_DETECTION_TAIL_MS` | 100 | Detecção suspensa após o pulso |
+| `A4_MIN_HZ` / `A4_MAX_HZ` | 432 / 446 | Faixa da calibração do Lá |
+| `CAPO_MAX_FRET` | 7 | Casa máxima do capotraste |
+| `MANUAL_LOCK_NEIGHBOR_MARGIN_CENTS` | 50 | Margem entre a janela Manual e a corda vizinha |
+
+### 10.7 Interface (detalhar no `ds.md` antes de implementar)
+- **Ajustes:** um painel inferior (bottom sheet) de um só nível, aberto por um botão-ícone no topo, com: instrumento, afinação, capotraste, Lá de referência, notação, vibração e avanço automático. É uma exceção controlada à regra "sem menus" do `ds.md`.
+- **Resumo na tela principal:** linha discreta com o que difere do padrão (ex.: "Drop D · Capo 2 · 442 Hz"); tocar nela abre os ajustes. Com tudo no padrão, não aparece.
+- **Seletor:** ✓ por corda, "N de M afinadas" e "Recomeçar"; 6 botões (violão) ou 4 (cavaquinho) numa linha.
+- **Status:** "Todas as cordas afinadas", "Próxima: corda N, <nota>".
+
+### 10.8 Decisões da proposta (2026-12-29)
+1. Violão de 7 cordas e viola caipira ficam fora da v1.1; com isso, a faixa do YIN do violão continua 65–1000 Hz.
+2. Notação padrão: `letters`, como no MVP; `solfege` é opcional nos ajustes.
+
+### 10.9 Critérios de aceite
+Automatizados (Vitest, `nowMs` injetado, sinais sintéticos com seed):
+- **A13 — Ajustes:** valor ausente, malformado, de outra versão ou incoerente cai no padrão campo a campo; a chave antiga `afinador:last-mode` é migrada; nada é lido durante a renderização.
+- **A14 — Progresso:** a corda só é marcada após `TUNED_CONFIRM_MS` contínuos em `in-tune`; um ataque desafinado mais curto que `TUNED_CONFIRM_MS` não remove a marca; `out-of-tune` por `TUNED_CONFIRM_MS` remove; trocas de 10.2 zeram.
+- **A15 — Avanço:** com E2 travada e marcada, após `ADVANCE_DELAY_MS` a trava vai para a próxima corda sem ✓ (pulando as marcadas); leituras durante `ADVANCE_SETTLE_MS` são ignoradas e não contam como atividade nem como inatividade; com todas marcadas não avança; desligado (`autoAdvance: false`) nunca avança.
+- **A16 — Notação:** as 12 classes de altura mapeiam corretamente nos dois sistemas.
+- **A17 — Nível:** quantização correta nos limites dos degraus; em silêncio estável o pipeline devolve a mesma referência de estado.
+- **A18 — Vibração:** um pulso por corda marcada; detecção suspensa durante pulso + cauda; sem `navigator.vibrate`, nenhum erro.
+- **A19 — A4 e capo:** alvos calculados a partir de MIDI, `a4Hz` e `capoFret` (±0,01 Hz); com A4 = 432, um sinal de 432 Hz lê A4 a 0 cents; matriz A1 reduzida (6 cordas × {−15, 0, +15} cents × 2 sample rates) passa com A4 = 432 e 446.
+- **A20 — Afinações:** as frequências de todos os presets de 10.5 conferem (±0,01 Hz); em DADGAD com G3 travada, uma leitura de A3 é ignorada e a de G3 −80 cents mostra −80.
+- **A21 — Cavaquinho:** matriz A1–A3 completa para as cordas do cavaquinho (D4, G4, B4, D5, E5), em 44100 e 48000 Hz; A2 (silêncio e ruído) passa com a faixa do cavaquinho. Se a meta de 1,5 cents a 30 dB não for atingida, registrar em "Decisões" e parar para decidir.
+- **A22 — Sem regressão:** com o contexto padrão, toda a suíte atual (A1–A12) passa sem alterar limites.
+
+Manuais (dispositivo real):
+- **A23:** afinar as 6 cordas no Manual com avanço automático sem tocar na tela.
+- **A24:** no Android, a vibração acontece e não gera leitura espúria com o celular apoiado no violão; no iOS a opção aparece desabilitada.
+- **A25:** com cavaquinho real, diferença `<= 3 cents` em relação a outro afinador.
+
+## 11. Decisões
 - Next.js (App Router) já adotado no projeto: usado como shell client-side; sem API/Server Actions; SSR limitado a `layout`/`page` finos; PWA via Serwist.
 - Médias e medianas em log-frequência (`midiFloat`).
 - Sem fallback de mínimo global no YIN: prefere "sem sinal" a leitura incorreta.
@@ -172,5 +297,6 @@ Manuais (dispositivo real):
 - T16 (validação manual, 2026-12-29, relatada pelo usuário): no Samsung Galaxy S23 (Android), app instalado na tela inicial a partir de https://afinator.vercel.app abre e funciona em modo avião (A7 no Android) e, após um novo deploy, atualizou sem tela branca. Pendente: A7 no iOS e o comportamento de permissão do microfone no iOS standalone.
 - iPhone 14 (2026-12-29, relatado pelo usuário, no navegador, sem instalar): o app funciona e o status "Tocando referência" aparece durante o tom. O iOS não exibe convite de instalação para PWAs; a instalação é manual (Compartilhar → "Adicionar à Tela de Início"), o que não é defeito do app.
 - iOS standalone (iPhone 14, 2026-12-29, relatado pelo usuário): instalado via "Adicionar à Tela de Início", o app pede permissão do microfone ao ser aberto pelo ícone; a permissão concedida no Safari não é herdada pelo app instalado. Comportamento do iOS, sem ação no código. A7 no iPhone: o app instalado abre e afina em modo avião. Com Android e iOS validados, T16 concluída.
+- v1.1: seção 10 aprovada pelo usuário em 2026-12-29, sem violão de 7 cordas e sem viola caipira; notação padrão continua em letras (ver 10.8).
 - (Registrar novas decisões aqui.)
  
